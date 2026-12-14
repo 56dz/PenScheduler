@@ -1,15 +1,12 @@
-name: Build installable AMR
+name: Source checks
 on:
   push:
-    branches: [main]
-    tags: ['v*']
   pull_request:
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: ubuntu-24.04
+  checks:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,47 +15,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install fixed cross compiler
+      - name: Core application checks (offline)
         run: |
-          curl --fail --location --retry 3 -o /tmp/zig-index.json https://ziglang.org/download/index.json
-          python3 - <<'PY'
-          import json, urllib.request, hashlib, tarfile, pathlib
-          meta=json.load(open('/tmp/zig-index.json'))['0.13.0']['x86_64-linux']
-          archive=pathlib.Path('/tmp/zig.tar.xz')
-          urllib.request.urlretrieve(meta['tarball'],archive)
-          assert hashlib.sha256(archive.read_bytes()).hexdigest()==meta['shasum']
-          with tarfile.open(archive) as t:t.extractall('/tmp/pen-zig',filter='data')
-          PY
-          echo /tmp/pen-zig/zig-linux-x86_64-0.13.0 >> "$GITHUB_PATH"
-      - name: Install locked JavaScript dependencies
-        run: |
-          npm install -g pnpm@10.12.4
-          pnpm install --frozen-lockfile
-      - name: Build official QuickJS compiler and test native module
-        run: |
-          python3 tools/quickjs.py --qjsc
-          python3 tools/quickjs.py
-          QJSC_PATH="$PWD/.build/quickjs/qjsc" python3 tools/prepare_cli.py
-      - name: Application regression checks
-        run: |
+          node tests/page.cjs
           node tests/race.cjs
+          node tests/report.mjs
           node tests/profiles.mjs
           python3 -B tests/hold.py
           node tests/deadline.mjs
+      - name: Synthetic client/server contract
+        run: |
           mkdir -p evidence
           node tests/upload.mjs --fixture
           python3 -B tests/full_contract.py
           python3 -B -m unittest discover -s server -p test_server.py
           node server/test_admin.js
-          (cd server-public && python3 -B test_public.py)
-      - name: Build complete AMR from public sources
+      - name: Default offline page generation
         run: |
-          sh build.sh
-          sha256sum 8001910000000099.1.0.8.amr > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PenScheduler-${{ github.sha }}-AMR
-          path: |
-            8001910000000099.1.0.8.amr
-            SHA256SUMS
-          if-no-files-found: error
+          python3 tools/assemble.py
+          test -f src/pages/index/index.vue
+          test ! -f config.local.json

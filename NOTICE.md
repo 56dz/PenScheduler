@@ -11,13 +11,19 @@ Relevant upstream references:
 
 This repository does not relicense third-party packages. `aiot-vue-cli@1.0.32` and `falcon-ui@2.0.2` declare MIT in their npm metadata; Vue and other transitive packages retain their own licenses. Install them through the lockfile rather than copying `node_modules` into a release.
 
-## Project native module
+## Native Bridge is NOT redistributed
 
-`native/penscheduler.c` is new GPL-3.0-or-later project code. It exports only the command job interface used by this application. Background jobs never retain JS values or contexts. It does not copy jqutil, BSON or the old Bridge implementation. Its runtime interface is declared against the official QuickJS 2020-07-05 MIT header, reproduced with the upstream license in `native/vendor/`.
+The deployed application has used an external AArch64/glibc native module named `libjsapi_bridge.so`. Its precise upstream source and license could not be established from the retained project files. The GPL native example in the historical miniapp project produces a different module and is **not** the corresponding source for this binary.
 
-The old `libjsapi_bridge.so` has not been included in repository history or public assets because its precise source and redistribution license are unknown. Historical source-only snapshots still describe that former dependency; the new module is not claimed to reproduce historical AMRs bit for bit.
+Consequently:
 
-The target library is built for AArch64 Linux/glibc 2.17 using Zig 0.13.0. It resolves QuickJS and module-loader symbols from the device runtime. It does not bundle a second JavaScript engine or any device system libraries. Static and host tests cannot substitute for actual Falcon ABI verification.
+- No copy of that native library is included in Git history or public release assets.
+- Original complete AMR files containing the library and private deployment configuration are not uploaded.
+- Historical releases contain recovered, sanitized application source only. Missing native source is explicitly disclosed.
+- The default build produces UI bytecode, not a complete installable AMR.
+- For local integration only, a maintainer may explicitly supply a legally obtained compatible library via `BRIDGE_SO`. The packer checks the known compatible hash. This input mechanism does not grant redistribution rights or establish GPL compatibility of the resulting combined distribution.
+
+A future fully source-rebuildable native replacement needs separate implementation, license review and device testing. It is not represented as part of the historical versions.
 
 ## QuickJS compiler
 

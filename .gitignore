@@ -19,4 +19,3 @@ src/pages/index/index.vue
 *.pem
 *.keystore
 .DS_Store
-.build/
