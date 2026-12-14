@@ -21,7 +21,7 @@ async function test(which){
    if(cmd.includes('/84/stat'))return {output:''}
    return {output:''}
  }
- const env={...lib,console,setTimeout,clearTimeout,setInterval,clearInterval,aboutIconImg:'',require:()=>({Shell:{execAsync:shell}}),collectInfo:async(...args)=>{const data=await lib.collectInfo(...args);diag=data;return data}}
+ const env={...lib,UPLOAD_SECRET:'synthetic-fixture',console,setTimeout,clearTimeout,setInterval,clearInterval,aboutIconImg:'',require:()=>({Shell:{execAsync:shell}}),collectInfo:async(...args)=>{const data=await lib.collectInfo(...args);diag=data;return data}}
  vm.runInNewContext(code,env)
  const p=Object.assign(env.page.data(),env.page.methods,{_jobs:{},dir:'/userdata/miniapp/data/mini_app/pkg/8001910000000099/data',ready:true,fps:48})
  const started=Date.now(); const pending=p.doUploadLog()
