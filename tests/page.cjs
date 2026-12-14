@@ -1,0 +1,76 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),cp=require('node:child_process')
+const read=p=>fs.readFileSync(p,'utf8')
+const source=['core','startup','page','actions','network','lifecycle'].map(name=>read(`view/${name}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','const root=').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid')).replace('/*HOLD_SOURCE*/null',JSON.stringify(read('view/hold.sh')))
+const fixture=fs.mkdtempSync('/tmp/penscheduler-')
+const d='/userdisk/secondary/miniapp/data/mini_app/pkg/8001910000000099/data', hook=fixture+'/userdisk/skip_re/skip_login.sh', logs=fixture+'/userdata/applog'
+for(const dir of [fixture+d,logs,fixture+'/userdisk/skip_re'])fs.mkdirSync(dir,{recursive:true})
+const tick=()=>new Promise(r=>setImmediate(r))
+const trace=[],calls=[],levels=[]
+let denied=false, fail=false, hide=false, device, post=0
+async function execute(cmd){
+  calls.push(cmd)
+  if(cmd.startsWith('curl -s -m 3 ')){
+    const n=+cmd.match(/"value":"(\d+)"/)[1];levels.push(n)
+    if(hide && n===10)device.onHide()
+    return fail?'no handler':'{"ret": 0}'
+  }
+  if(cmd.includes('api/announcement'))return '{"text":"公告","updated_at":"2026-12-13 11:00"}'
+  if(cmd.includes('api/upload')){post++;trace.push(JSON.parse(read(fixture+d+'/upload.json')));return '{"ok":true,"id":"123"}\n200'}
+  if(cmd.startsWith('cat /etc/'))return '{"screen":{"width":936,"height":280,"direction":270}}'
+  if(cmd.startsWith('head -1 /sys/'))return '280x936'
+  if(cmd.startsWith('for i in 0'))return 'C0=1008000\nC2=1400000\ncapacity=85\ncurrent_now=-305000'
+  if(cmd.includes('setsid /bin/sh'))return denied?'':'STARTED'
+  assert.ok(!/\breboot\b|\bpoweroff\b|\bmount\b|\bchattr\b|\bkill\b/.test(cmd))
+  const safe=cmd.replace(/\/user(disk|data)\//g,(_,x)=>fixture+'/user'+x+'/')
+  const result=cp.spawnSync('sh',['-c',safe],{encoding:'utf8',cwd:fixture})
+  return result.stdout.trim().replaceAll(fixture,'')
+}
+const env={setTimeout,clearTimeout,setInterval,clearInterval,console,$dataDir:d.replace('/data/','//data/')+'/',aboutIconImg:'',UPLOAD_SECRET:'test',utf8:String,toHex:String,hmacSha256:()=>'',collectInfo:async()=>({app:{},fps:{}}),require:n=>{if(n==='global')throw Error();return {Shell:{execAsync:async cmd=>({output:await execute(cmd),code:-1})}}},probeFps:async(sh,set,drive)=>{if(!await set(10))return {ok:false};drive(true);if(fail)throw Error();await set(60);return {ok:true,effective:true,ticks10:12,ticks60:36,ratio:3}}}
+vm.runInNewContext(source+'\nthis.api={root,readings,readScreen,startup,startupText,setStartup,save,dataPath,logKB}',env)
+const {root,readings,readScreen,startup,startupText,setStartup,save,dataPath,logKB}=env.api
+async function main(){
+  assert.equal(dataPath(),d);env.$dataDir='/unknown';assert.equal(dataPath(),'');env.$dataDir=d
+  assert.equal(readScreen('{}').w,936)
+  assert.equal(readings('temp=251\nvoltage_now=4300000').b.capacity,'–')
+  const p=device=Object.assign(root.data(),root.methods)
+  for(const [k,get] of Object.entries(root.computed))Object.defineProperty(p,k,{get})
+  await root.mounted.call(p);assert.equal(p.modal,'layout');assert(!p.isPortraitV);assert.equal(p.cores.length,2);assert.equal(p.cores[1].id,'2');assert.equal(p.battery.current,-305)
+  await p.setLayoutMode('portrait');assert(p.isPortraitV);assert.equal(read(fixture+d+'/layout_mode'),'portrait');p.chooseLayout();await p.setLayoutMode('auto');assert(!p.isPortraitV)
+  assert.equal(p.battery.temp,'–');assert.equal(p.battery.capacity,85)
+  console.log('PASS first run, layout, rotation, missing battery fields and sparse CPUs')
+  await p.pickFps(40);assert.equal(levels.length,0);fail=true;await p.pickFps(60);assert.equal(p.fps,30);assert(!fs.existsSync(fixture+d+'/target_fps'));p.dismiss();fail=false
+  await Promise.all([p.pickFps(10),p.pickFps(48)]);assert.equal(p.fps,48);assert.equal(read(fixture+d+'/target_fps'),'48')
+  levels.length=0;await p.doCheckFpsCapability();assert.deepEqual(levels,[10,60,48]);assert(!p.driveOn);assert.equal(p.ratio,'3x');assert.equal(p.title,'帧率调节可用');assert.equal(p.checkState,'yes');p.dismiss()
+  levels.length=0;hide=true;await p.doCheckFpsCapability();assert.deepEqual(levels,[10,48]);assert.equal(p.title,'检测未完成');hide=false;p.dismiss();p.onShow()
+  console.log('PASS unsupported level, failed request, double tap, probe, background restoration')
+  levels.length=0
+  await Promise.all(Array.from({length:80},(_,i)=>p.pickFps([10,20,45,60][i%4])))
+  assert.deepEqual(levels,[60]);await p.pickFps(60);assert.deepEqual(levels,[60]);assert.equal(p.fps,60)
+  const drop=p.pickFps(20);p.onHide();await drop;p.onShow();assert.deepEqual(levels,[60])
+  hide=true;await p.pickFps(10);hide=false;assert.equal(read(fixture+d+'/target_fps'),'60');p.onShow()
+  p.retired='X3S';levels.length=0;await p.pickFps(30);assert.deepEqual(levels,[]);p.dismiss();p.retired=''
+  console.log('PASS 80 taps -> one last value, same level suppressed, hide before and during, retired model blocked')
+  const initial='#!/bin/sh\n# unrelated third party boot.sh\ntrue'
+  fs.writeFileSync(hook,initial);assert.equal((await startup(d)).active,false);assert.equal(read(hook),initial)
+  denied=true;assert(!await setStartup(d,true,48));assert.equal(read(hook),initial);denied=false
+  for(let i=0;i<3;i++){
+    assert(await setStartup(d,true,48));assert.equal((await startup(d)).active,true)
+    assert(await setStartup(d,false,48));assert.equal((await startup(d)).active,false)
+  }
+  assert.equal(read(hook),initial);assert.equal(read(hook).split('# [笔上调度]').length,1)
+  fs.appendFileSync(hook,'\n# [笔上调度]\ntrue\n');assert.equal(await startup(d),null)
+  console.log('PASS startup read-only, protected file, three cycles, third party preserved, ambiguous marker')
+  for(const f of ['YD_PEN_APP.log.0','YD_PEN_APP.log.12','YD_PEN_APP.log.0.1','YD_PEN_APP.log','other.log.1'])fs.writeFileSync(logs+'/'+f,'data')
+  p.askConfirm('clean');p.dismiss();assert.equal(fs.readdirSync(logs).length,5)
+  p.askConfirm('clean');await p.runConfirmed();assert.deepEqual(fs.readdirSync(logs).sort(),['YD_PEN_APP.log','YD_PEN_APP.log.0.1','other.log.1']);p.dismiss()
+  for(const act of ['reboot','poweroff','reset']){p.askConfirm(act);assert.equal(p.modal,'confirm');p.dismiss();await p.runConfirmed()}
+  assert(!calls.some(s=>/\breboot\b|\bpoweroff\b/.test(s)))
+  console.log('PASS exact rotation suffix, unrelated logs, power/reset cancellation')
+  await p.announcement(false);assert.equal(p.modal,'ann');await p.announcement(false);assert(!fs.existsSync(fixture+d+'/ann_seen'));await p.closeAnnouncement();assert(fs.existsSync(fixture+d+'/ann_seen'))
+  const cancel=p.doUploadLog();await tick();p.finishNote(false);await cancel;assert.equal(post,0)
+  const send=p.doUploadLog();await tick();assert.equal(p.modal,'note');p.suppText="测试 ' 说明";p.finishNote(true);await send
+  assert.equal(trace[0].user_note,"测试 ' 说明");assert.equal(trace[0].fps.probe.ratio,3);assert(!fs.existsSync(fixture+d+'/upload.json'));assert.equal(p.busy,'')
+  console.log('PASS explicit announcement ack, upload cancel, note roundtrip, payload cleanup')
+  p.onUnload();assert.equal(p.dead,true)
+}
+main().then(()=>process.exitCode=0).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{device?.onUnload();fs.rmSync(fixture,{recursive:true,force:true})})

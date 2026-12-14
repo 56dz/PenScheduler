@@ -1,0 +1,38 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+const read=p=>fs.readFileSync(p,'utf8')
+const code=['core','startup','page','actions','network','lifecycle'].map(n=>read('view/'+n+'.js')).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=').replace('__VERSION__','1.0.8').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid'))
+const lib=await import('data:text/javascript;base64,'+Buffer.from(read('src/lib/report.js')).toString('base64'))
+const hang=()=>new Promise(()=>{})
+async function test(which){
+ const levels=[];let saved,diag
+ const shell=async cmd=>{
+   if(cmd.includes('--unix-socket')){
+     const f=+cmd.match(/"value":"(\d+)"/)[1]; levels.push(f)
+     if(which==='delayed switch'&&f===10)await new Promise(r=>setTimeout(r,17400))
+     if(which==='restore stuck'&&f===48)return hang()
+     return {output:'{"ret":0}'}
+   }
+   if(cmd.includes('=DT=')&&which==='slow query')return hang()
+   if(cmd.includes('/dri/0/state'))return {output:'mode: "280x936": 60 30000'}
+   if(cmd.startsWith('get_pcba_version'))return {output:'FUTURE_A9_V2\nOK=1'}
+   if(cmd.startsWith('pidof '))return {output:'84'}
+   if(cmd.includes('/84/stat'))return {output:''}
+   return {output:''}
+ }
+ const env={...lib,console,setTimeout,clearTimeout,setInterval,clearInterval,aboutIconImg:'',require:()=>({Shell:{execAsync:shell}}),collectInfo:async(...args)=>{const data=await lib.collectInfo(...args);diag=data;return data}}
+ vm.runInNewContext(code,env)
+ const p=Object.assign(env.page.data(),env.page.methods,{_jobs:{},dir:'/userdata/miniapp/data/mini_app/pkg/8001910000000099/data',ready:true,fps:48})
+ const started=Date.now(); const pending=p.doUploadLog()
+ try{
+  while(p.modal!=='note'&&Date.now()-started<20100)await new Promise(r=>setTimeout(r,5))
+  const elapsed=Date.now()-started
+  assert.equal(p.modal,'note');assert(elapsed<20000);assert(!p.driveOn);assert.equal(diag.fps.probe.ok,false);assert.deepEqual(levels,[10,48]);assert.equal(diag.hardware.board,'FUTURE_A9_V2');assert.equal(p.restoreError,which==='restore stuck')
+  if(which==='slow query')assert(diag.diagnostics.budget_exceeded)
+  if(which==='delayed switch')assert.equal(diag.fps.probe.err,'deadline')
+  p.finishNote(false);await pending
+  console.log('PASS',which,elapsed+'ms',diag.fps.probe.err,'restoreAccepted='+diag.fps.restore_accepted)
+ }finally{p.onUnload()}
+}
+await Promise.all(['slow query','delayed switch','restore stuck'].map(test))

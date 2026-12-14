@@ -1,0 +1,100 @@
+<template>
+<div class="page" :style="pageStyle">
+  <div class="bar" :style="barStyle">
+    <div class="row"><div class="brand"><div class="stroke short"></div><div class="stroke tall"></div><div class="stroke mid"></div></div><text class="name">笔上调度</text></div>
+    <text v-if="sw > 420" class="hint">{{ isPortraitV ? '上下滑动浏览' : '左右滑动浏览' }}</text>
+    <div class="row"><text class="readout">{{ sw > 375 ? '帧率档位  ' : '' }}{{ selectedFps || fps }} FPS</text><div class="divider"></div><div class="battery"><div class="fill" :style="chargeStyle"></div></div><text class="readout"> {{ battery.capacity }}%</text></div>
+  </div>
+  <scroller class="rail" :style="railStyle" :scroll-direction="isPortraitV ? 'vertical' : 'horizontal'" :scrollable="!modal" show-scrollbar="false">
+    <div class="strip" :style="stripStyle">
+      <div class="card" :style="cardStyle(0)">
+        <div class="between"><text class="caption">工具</text><text class="small">旧日志 {{ logSizeText }}</text></div>
+        <div class="between"><div class="btn half" :style="tapSize" @click="askConfirm('clean')"><text class="label">清理日志</text></div><div class="btn half" :style="tapSize" @click="chooseLayout"><text class="label">布局 · {{ layoutLabel }}</text></div></div>
+        <div class="between"><div class="btn long" :style="tapSize" :class="busy === 'upload' ? 'press' : ''" @click="doUploadLog"><text class="label">上传运行日志</text></div><div class="btn third" :class="annLoading ? 'press' : ''" :style="tapSize" @click="announcement(false)"><text class="label">公告</text></div></div>
+        <text class="note">{{ uploadText }}</text>
+        <div class="between"><div class="btn half neutral" :style="tapSize" @click="askConfirm('reboot')"><text class="label">重启</text></div><div class="btn half rose" :style="tapSize" @click="askConfirm('poweroff')"><text class="label red">关机</text></div></div>
+      </div>
+      <div class="card hero" :style="cardStyle(1)">
+        <div class="between"><text class="caption sky">屏幕帧率</text><text class="small sky">{{ retired ? retired + ' 已停适配' : '目标档位' }}</text></div>
+        <div class="between">
+          <div class="row"><text class="digits">{{ selectedFps || fps }}</text><text class="unit">FPS</text></div>
+          <div class="scale"><div v-for="n in 12" :key="n" class="tick" :class="n * 5 <= (selectedFps || fps) ? 'lit' : ''" :style="{height: (6+n*2)+'px'}"></div></div>
+        </div>
+        <div v-for="(group,g) in options" :key="g" class="between">
+          <div v-for="v in group" :key="v" class="chip" :class="(selectedFps || fps) === v ? 'selected' : ''" :style="tapSize" @click="pickFps(v)"><text class="chipLabel" :class="(selectedFps || fps) === v ? 'ink' : ''">{{ v }}</text></div>
+        </div>
+        <div class="chip test" :style="tapSize" @click="doCheckFpsCapability"><text class="chipLabel">检测可用性{{ checkBadge ? '   ·   ' + checkBadge : '' }}</text></div>
+      </div>
+      <div class="card" :style="cardStyle(2)">
+        <div class="between"><text class="caption">开机保持帧率</text><div class="row"><div class="led" :class="persistent ? 'green' : ''"></div><text class="small">{{ persistState }}</text></div></div>
+        <div class="feature" :class="persistent ? 'mint' : ''" @click="togglePersist">
+          <div class="between"><text class="featureTitle">{{ persistState === '未知' ? '状态未知' : (persistent ? '保持 ' + (selectedFps || savedFps || fps) + ' FPS' : '跟随系统') }}</text><div class="track" :class="persistent ? 'green' : ''"><div class="knob" :class="persistent ? 'slide' : ''"></div></div></div>
+          <text class="note">{{ persistState === '未知' ? '刷新后再试' : (persistent ? (hasHook ? '开机及桌面重载后恢复' : '本次开机内重载后恢复') : '仅在本次运行中调节') }}</text>
+        </div>
+        <div class="between"><div class="btn half" :style="tapSize" :class="flash === 'refresh' ? 'press' : ''" @click="refresh"><text class="label">刷新状态</text></div><div class="btn half rose" :style="tapSize" @click="askConfirm('reset')"><text class="label red">全部还原</text></div></div>
+        <text class="small">{{ persistNote }}</text>
+      </div>
+      <div class="card" :style="cardStyle(3)">
+        <div class="between"><text class="caption">状态监控</text><text class="small">{{ cores.length ? '每 2 秒刷新' : '等待读数' }}</text></div>
+        <div class="between"><text class="kicker">CPU 频率</text><text class="small">GHz</text></div>
+        <div class="cores"><div v-for="c in cores" :key="c.id" class="core"><text class="small">C{{ c.id }}</text><text class="num">{{ c.ghz }}</text></div><text v-if="!cores.length" class="small">暂未读取到频率</text></div>
+        <div class="between"><text class="kicker">电池状态</text><text class="power">{{ battery.capacity }}%</text></div>
+        <div class="meter"><div class="fill" :style="chargeStyle"></div></div>
+        <div class="between"><div v-for="m in metrics" :key="m.k" class="stat"><text class="small">{{ m.t }}</text><text class="num">{{ battery[m.k] }}{{ m.u }}</text></div></div>
+      </div>
+      <div class="card about" :style="cardStyle(4)">
+        <div class="aboutWrap">
+            <div class="aboutRow">
+                <div class="aboutIcon" :style="aboutStyle('aboutIcon')">
+                    <image class="aboutIconImg" :style="aboutStyle('aboutIconImg')" :src="aboutIcon"></image>
+                </div>
+                <div class="aboutMain">
+                    <text class="aboutName" :style="aboutStyle('aboutName')">笔上调度</text>
+                    <text class="aboutVer">版本号：{{ appVersion }}</text>
+                </div>
+            </div>
+            <div class="aboutMeta" :style="aboutStyle('aboutMeta')">
+                <div class="metaItem" :style="aboutStyle('metaItem')">
+                    <text class="metaLabel">作者</text>
+                    <text class="metaValue" :style="aboutStyle('metaValue')">VFearlE</text>
+                </div>
+                <div class="metaItem" :style="aboutStyle('metaItem')">
+                    <text class="metaLabel">发行日期</text>
+                    <text class="metaValue" :style="aboutStyle('metaValue')">{{ release }}</text>
+                </div>
+            </div>
+            <text class="aboutContact" :style="aboutStyle('aboutContact')">开源项目：VFearIE / PenScheduler</text>
+        </div>
+      </div>
+    </div>
+  </scroller>
+  <div class="mask" v-if="modal" @touchstart.stop="noop" @touchmove.stop="noop" @touchend.stop="noop" @click.stop="noop">
+    <div class="sheet" :style="sheetStyle" :class="entered ? 'entered' : ''">
+      <div v-if="modal === 'result'" class="verdict" :class="checkState === 'yes' ? 'verdictYes' : (checkState === 'no' ? 'verdictNo' : 'verdictUnknown')">
+        <text class="verdictText" :style="{fontSize: sw < 280 ? '19px' : '23px'}">{{ title }}</text>
+      </div>
+      <div v-if="modal !== 'result'" class="between"><text class="title">{{ title }}</text><text v-if="modal === 'ann'" class="badge" :class="annIsNew ? 'green' : ''">{{ annIsNew ? '有更新' : '已阅读' }}</text></div>
+      <scroller class="body" :style="bodyStyle" scroll-direction="vertical" show-scrollbar="true">
+        <div v-if="modal === 'layout'">
+          <div v-for="m in layouts" :key="m.id" class="choice" :class="layoutMode === m.id ? 'currentChoice' : ''" @click="setLayoutMode(m.id)"><text class="label">{{ m.name }}</text><text class="small">{{ m.tip }}</text></div>
+        </div>
+        <div v-if="modal === 'ann'"><text class="small">{{ annLoading ? '正在刷新…' : annTime }}</text><text class="desc">{{ annText || '暂无公告' }}</text><text v-if="annError" class="note red">{{ annError }}</text></div>
+        <div v-if="modal === 'note'"><text class="note">发送机型、固件、渲染引擎、系统状态和帧率诊断。请勿填写个人信息。</text><div class="input" @click="openSupplementIME"><text class="label">{{ suppText || '点击补充说明（选填）' }}</text></div><text class="small">{{ suppText.length }} / 200  {{ imeHint }}</text></div>
+        <div v-if="modal === 'result'"><text class="desc">{{ message }}</text><text class="detail">10 档负载  {{ t10 }}     60 档负载  {{ t60 }}</text><text class="detail">负载比  {{ ratio }}    判定阈值  2.0x</text></div>
+        <text v-if="modal === 'confirm' || modal === 'info' || modal === 'wait'" class="desc">{{ message }}</text>
+        <div v-if="modal === 'wait'" class="progress"><div class="progressBar" :style="{width: stage}"></div></div>
+      </scroller>
+      <div v-if="modal === 'confirm'" class="between"><div class="btn half" @click="dismiss"><text class="label">取消</text></div><div class="btn half danger" @click="runConfirmed"><text class="white">确认</text></div></div>
+      <div v-if="modal === 'ann'" class="between"><div class="btn half" :class="annLoading ? 'press' : ''" @click="announcement(false)"><text class="label">刷新公告</text></div><div class="btn half primary" @click="closeAnnouncement"><text class="white">我已阅读</text></div></div>
+      <div v-if="modal === 'note'" class="between"><div class="btn half" @click="finishNote(false)"><text class="label">取消</text></div><div class="btn half primary" @click="finishNote(true)"><text class="white">确定上传</text></div></div>
+      <div v-if="modal === 'result' && checkState === 'no'" class="between">
+        <div class="btn third" @click="dismiss"><text class="label">确定</text></div>
+        <div class="btn long primary" @click="uploadFromResult"><text class="white">上传运行日志</text></div>
+      </div>
+      <div v-if="modal === 'info' || (modal === 'result' && checkState !== 'no')" class="btn primary" @click="dismiss"><text class="white">确定</text></div>
+    </div>
+    <!-- 采样专用，必须位于遮罩可见层，不能随装饰动画关闭 -->
+    <div v-if="driveOn" class="driveDot" :class="driveFlip ? 'driveA' : 'driveB'"></div>
+  </div>
+</div>
+</template>

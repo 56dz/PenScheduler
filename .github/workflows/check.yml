@@ -1,0 +1,37 @@
+name: Source checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Core application checks (offline)
+        run: |
+          node tests/page.cjs
+          node tests/race.cjs
+          node tests/report.mjs
+          node tests/profiles.mjs
+          python3 -B tests/hold.py
+          node tests/deadline.mjs
+      - name: Synthetic client/server contract
+        run: |
+          mkdir -p evidence
+          node tests/upload.mjs --fixture
+          python3 -B tests/full_contract.py
+          python3 -B -m unittest discover -s server -p test_server.py
+          node server/test_admin.js
+      - name: Default offline page generation
+        run: |
+          python3 tools/assemble.py
+          test -f src/pages/index/index.vue
+          test ! -f config.local.json

@@ -1,0 +1,54 @@
+        resume(){
+            if(!this.ready||this.dead||!this.visible)return
+            this.later('poll',async()=>{
+                if(!this.busy && !this.pendingFps && this.visible)await this.monitor()
+                this.resume()
+            },2000)
+            if(!this.autoChecked) this.later('auto',()=>{
+                if(this.available()){this.autoChecked=true;this.announcement(true)}
+            },1000)
+        },
+        onShow(){if(!this.dead){this.visible=true;this.resume()}},
+        onHide(){
+            this.visible=false;this.session++;this.cancelPick();this.stopDrive()
+            if(this._jobs){clearTimeout(this._jobs.poll);clearTimeout(this._jobs.auto)}
+            if(this.modal==='confirm') this.dismiss()
+            if(this._restore) this._restore()
+        },
+        onUnload(){
+            if(this.dead)return
+            this.dead=true;this.onHide();this.finishNote(false)
+            if(this._jobs) Object.keys(this._jobs).forEach(k=>clearTimeout(this._jobs[k]))
+            try {if(this._uuid)this._gm.closeTextEdit(this._uuid)}catch(_){}
+            try {if(this._gm)this._gm.textEditFinished.off(this._imeHandler)}catch(_){}
+            this._gm=null
+        }
+    },
+    async mounted(){
+        this._jobs={};this.dir=dataPath();this.initEditor()
+        const screen=readScreen(await sh('cat /etc/miniapp/resources/cfg.json 2>/dev/null || cat /userdata/miniapp/resources/cfg.json 2>/dev/null'))
+        this.sw=screen.w;this.sh=screen.h;this.fallback=screen.fps
+        const phys=(await sh('head -1 /sys/class/drm/card0-DSI-1/modes 2>/dev/null || for m in /sys/class/drm/card*-*/modes; do [ -s "$m" ] && head -1 "$m" && break; done')).match(/(\d+)x(\d+)/)
+        const rotated=[90,270].includes(screen.direction)
+        this.autoPortrait=phys ? +phys[rotated?1:2] > +phys[rotated?2:1]*1.2 : this.sh>this.sw*1.2
+        if(this.dead)return
+        const board=await sh('get_pcba_version 2>/dev/null | head -1')
+        this.retired=retiredBoard(board)
+        if(this.dead)return
+        const mode=await load(this.dir,'layout_mode')
+        this.applyLayout(mode)
+        for(let i=0;i<5;i++) this.later('card'+i,()=>{this.shown=i+1},30+i*52)
+        await this.monitor()
+        if(this.dead)return
+        await this.readSettings()
+        if(this.visible && !this.dead && this.persistent && this.savedFps && !this.retired)await this.recoverHold()
+        if(this.dead)return
+        this.ready=true
+        if(!this.dir)this.info('存储暂不可用','仅支持临时调节，请检查应用数据目录。')
+        else if(!MODES.some(m=>m.id===mode))this.chooseLayout()
+        this.resume()
+        console.warn('[PS108] READY '+this.sw+'x'+this.sh+' cores='+this.cores.length+' fps='+this.fps+' persist='+this.persistState+' battery='+this.battery.capacity+' layout='+this.layoutMode)
+    },
+    beforeDestroy(){this.onUnload()},
+    unmounted(){this.onUnload()}
+}

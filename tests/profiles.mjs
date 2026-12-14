@@ -1,0 +1,29 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+const read=f=>fs.readFileSync(f,'utf8')
+const script=['core','startup','page','actions','network','lifecycle'].map(n=>read(`view/${n}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=').replace('__VERSION__','1.0.8')
+const cases=[['280x936',936,280,270,34],['480x960',960,266,270,18],['480x800',800,254,270,6],['568x1210',568,1210,180,2],['720x1328',720,1328,180,1]]
+const id='8001910000000099',rel='/miniapp/data/mini_app/pkg/'+id
+let n=0
+for (const [physical,width,height,direction,count] of cases){
+ for(const base of ['/userdata','/userdisk','/userdisk/secondary']){
+ for(const mode of ['auto','portrait','landscape']){
+ const mock=cmd=>{
+    if(cmd.startsWith('cat /etc/'))return JSON.stringify({screen:{width,height,direction}})
+    if(cmd.startsWith('head -1 /sys/class/drm'))return physical
+    if(cmd.includes('/layout_mode'))return mode
+    if(cmd.includes('/target_fps'))return '48'
+    return ''
+ }
+ const env={setTimeout,clearTimeout,clearInterval,console:{warn(){}},aboutIconImg:'',require:name=>{if(name==='bridge')return {Shell:{execAsync:async cmd=>({output:mock(cmd)})}};throw Error()},$dataDir:base+rel+'//data/'}
+ vm.runInNewContext(script,env)
+ const p=Object.assign(env.page.data(),env.page.methods)
+ await env.page.mounted.call(p)
+ assert.equal(p.ready,true);assert.equal(p.dir,base+rel+'/data');assert.equal(p.sw,width);assert.equal(p.sh,height);assert.equal(p.fps,48)
+ assert.equal(p.isPortraitV,mode==='auto'?height>width:mode==='portrait')
+ p.onUnload();n++
+ }}
+ console.log('PASS',physical,'direction',direction,'logical',width,height,'historical rows',count)
+}
+console.log('PASS',n,'mocked page starts, 5 profiles x 3 data roots x 3 layouts')

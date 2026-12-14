@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>笔上调度 · 管理后台</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;background:#f5f6fa;color:#1a1b20;padding:24px 16px;margin:auto;max-width:932px;overflow-wrap:anywhere}
+h1{font-size:22px} h2{font-size:15px} p,small{color:#626570;font-size:13px}
+section{background:white;padding:20px;border:1px solid #e3e5ec;border-radius:14px;margin:16px 0}
+input,textarea,.item{display:block;width:100%;border:1px solid #e3e5ec;background:#fafbfd;color:inherit;text-align:left;margin:10px 0}
+input,textarea,button{font:inherit;padding:10px 12px;border-radius:10px;min-height:40px}
+textarea{min-height:120px;resize:vertical}
+button{background:#eef0f6;color:#1a1b20;cursor:pointer;border:0;padding:10px 20px}
+.primary{background:#445e91;color:white} button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag{border-radius:16px;padding:1px 8px;font-size:12px;background:#eef0f6}
+.good{color:#2e7d32;background:#e8f5e9} .bad{color:#c62828;background:#ffebee}
+pre{background:#1e1e28;color:#d4d4d4;padding:14px;border-radius:10px;overflow:auto;font-size:11px;max-height:60vh;margin-top:10px}
+@media(max-height:560px){body,section{padding:8px}section{margin:6px 0}textarea{min-height:50px}}
+@media(min-width:1400px){body{max-width:1060px}}
+@media(max-width:560px) and (max-height:520px),(max-height:420px){h1{font-size:18px}body>p{display:none}button{padding:6px 10px}}
+@media(max-width:360px) and (max-height:420px){main:not([hidden]){height:calc(100vh - 52px);overflow:auto}#exit{position:sticky;bottom:0;width:100%}}
+@media(min-aspect-ratio:13/5) and (max-height:400px){main:not([hidden]){display:flex;gap:8px;align-items:start}section{flex:1;min-width:0}#login{max-width:480px;margin:auto}}
+</style>
+<h1>笔上调度 · 管理后台</h1>
+<p>日志收集与公告管理</p>
+<section id="login">
+  <h2>管理员登录</h2>
+  <input id="pwd" type="password" placeholder="请输入管理密码" aria-label="管理密码" autocomplete="current-password">
+  <button class="primary" id="enter">登录</button>
+  <p role="status" id="msg"></p>
+</section>
+<main hidden id="panel">
+  <section>
+    <div class="row"><h2>公告</h2><small id="time"></small></div>
+    <textarea id="ann" aria-label="公告" placeholder="公告内容，APP 的「公告」按钮会读取这段文字"></textarea>
+    <div class="row"><button class="primary" id="publish">发布公告</button><button id="reload">刷新</button></div>
+    <p role="status" id="notice"></p>
+  </section>
+  <section>
+    <div class="row"><h2>运行日志</h2><button id="refresh">刷新</button></div>
+    <div id="logs"></div>
+  </section>
+  <section hidden id="detail">
+    <div class="row"><h2>日志详情</h2><button id="close">关闭</button></div>
+    <pre id="raw"></pre>
+  </section>
+  <button id="exit">退出登录</button>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let token = '', detailVersion = 0;
+if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+  try { localStorage.removeItem('penlog_token'); } catch {}
+}
+
+async function api(path, data) {
+  const headers = {};
+  const options = {headers, cache:'no-store', redirect:'error'};
+  if (token && path.startsWith('/admin/')) headers.Authorization = 'Bearer ' + token;
+  if (data) {
+    headers['Content-Type'] = 'application/json';
+    options.method = 'POST';
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch(path, options);
+  if (response.status === 401) {
+    if (headers.Authorization === 'Bearer ' + token) reset('登录已过期，请重新登录');
+    throw Error('登录已过期');
+  }
+  if (!response.ok) throw Error('请求失败，HTTP ' + response.status);
+  return response.json();
+}
+
+function closeDetail() {
+  detailVersion++;
+  $('raw').textContent = '';
+  $('detail').hidden = true;
+}
+function reset(message) {
+  token = '';
+  $('panel').hidden = true;
+  $('login').hidden = false;
+  $('pwd').value = $('ann').value = '';
+  $('logs').textContent = $('time').textContent = $('notice').textContent = '';
+  $('msg').textContent = message;
+  closeDetail();
+}
+$('exit').onclick = async () => {
+  const request = api('/admin/api/logout', {});
+  reset('');
+  try { await request; }
+  catch { if (!token) $('msg').textContent = '已在本页退出，服务端注销未确认'; }
+};
+$('enter').onclick = async () => {
+  if (!$('pwd').value || $('enter').disabled) return;
+  $('enter').disabled = true;
+  try {
+    const result = await api('/admin/api/login', {password:$('pwd').value});
+    if (!result.token) throw Error('登录失败');
+    token = result.token;
+    $('login').hidden = true;
+    $('panel').hidden = false;
+    announcement(false);
+    logs();
+  } catch (error) { $('msg').textContent = error.message; }
+  finally { $('enter').disabled = false; $('pwd').value = ''; }
+};
+$('pwd').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
+
+async function announcement(save) {
+  const session = token;
+  $('ann').disabled = $('publish').disabled = $('reload').disabled = true;
+  $('notice').textContent = '';
+  try {
+    const data = save ? (await api('/admin/api/announcement', {text:$('ann').value})).announcement
+                      : await api('/api/announcement');
+    if (session !== token) return;
+    $('ann').value = data.text;
+    $('time').textContent = data.updated_at ? '最后更新 ' + data.updated_at : '尚未发布';
+    if (save) $('notice').textContent = '发布成功';
+  } catch (error) {
+    if (session === token) $('notice').textContent = error.message;
+  } finally {
+    if (session === token) $('ann').disabled = $('publish').disabled = $('reload').disabled = false;
+  }
+}
+$('publish').onclick = () => announcement(true);
+$('reload').onclick = () => announcement(false);
+
+function node(tag, cls, text = '') {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = text;
+  return el;
+}
+function card(row) {
+  const item = node('button', 'item');
+  const head = node('span', 'row');
+  const rate = row.vrefresh;
+  head.append(node('strong', '', row.model || '未知机型'),
+              node('span', 'tag ' + (rate ? (rate >= 60 ? 'good' : 'bad') : ''), rate ? rate + ' Hz' : '未知'));
+  const board = row.board && row.board !== row.model ? row.board : '';
+  item.append(head, node('small', '', `${row.received_at || ''}  v${row.app_version || '?'}  ${board}`),
+              node('small', 'row', '#' + row.id));
+  item.onclick = () => detail(row.id);
+  return item;
+}
+async function logs() {
+  const session = token;
+  $('refresh').disabled = true;
+  try {
+    const data = await api('/admin/api/logs');
+    if (session !== token) return;
+    const list = document.createDocumentFragment();
+    for (const row of data.logs) list.append(card(row));
+    $('logs').textContent = data.logs.length ? '' : '还没有日志';
+    $('logs').append(list);
+  } catch (error) {
+    if (session === token) $('logs').textContent = error.message;
+  } finally {
+    if (session === token) $('refresh').disabled = false;
+  }
+}
+async function detail(id) {
+  const version = ++detailVersion;
+  $('detail').hidden = false;
+  $('raw').textContent = '加载中…';
+  $('detail').scrollIntoView({block:'nearest'});
+  try {
+    const data = await api('/admin/api/log/' + encodeURIComponent(id));
+    if (version === detailVersion) $('raw').textContent = JSON.stringify(data, null, 2);
+  } catch (error) {
+    if (version === detailVersion) $('raw').textContent = error.message;
+  }
+}
+$('refresh').onclick = logs;
+$('close').onclick = closeDetail;
+</script>
+</html>

@@ -1,0 +1,181 @@
+        async recoverHold(){
+            const dir=this.dir, epoch=this.session
+            const live=()=>this.visible && !this.dead && epoch===this.session && this.persistent
+            if(!dir||!live()||this.retired||!LEVELS.includes(this.savedFps))return
+            const status=await inspectHold(dir)
+            if(!live())return
+            if(status==='LIVE'){this.appliedFps=this.savedFps;return}
+            if(status==='WAIT'){this.persistNote='等待桌面恢复确认';return}
+            if(status==='UNKNOWN'){this.persistNote='未识别保持脚本，原文件已保留';return}
+            const ok=await setLevel(this.savedFps)
+            if(!live())return
+            if(!ok){this.persistNote='未收到恢复确认，点刷新重试';return}
+            this.appliedFps=this.savedFps
+            if(status==='LEGACY' && !await installHold(dir,true)){
+                this.persistNote='原保持脚本已保留，仅前台恢复';return
+            }
+            if(!live())return
+            if(!await startHold(dir,true)){this.persistNote='本次已请求，仅前台恢复';return}
+            if(live())this.persistNote=this.hasHook?'重载后自动恢复已开启':'整机重启后先打开本应用'
+        },
+        // selectedFps 只受用户点选和最新请求结算控制。fps 是最后获确认的档位。
+        async apply(f,revision=this.pickRevision){
+            const epoch=this.session
+            const live=()=>epoch===this.session && !this.dead && this.visible
+            if(!live()||!LEVELS.includes(f))return false
+            const ok=await setLevel(f)
+            if(!live()){this.appliedFps=0;return false}
+            if(!ok){
+                if(revision===this.pickRevision)this.info('档位未更改',UNAVAILABLE)
+                return false
+            }
+            this.appliedFps=f;this.fps=f
+            if(revision!==this.pickRevision)return false
+            if(this.savedFps===f)return true
+            const saved=await save(this.dir,'target_fps',String(f))
+            if(!live())return false
+            if(saved)this.savedFps=f
+            if(revision!==this.pickRevision)return false
+            if(!saved)this.info('档位未保存','接口已接受本次请求，重新打开后可能显示先前的档位。')
+            return saved
+        },
+        cancelPick(next=0){
+            this.pickRevision++
+            this.selectedFps=next
+            if(this._jobs)clearTimeout(this._jobs.pick)
+            this.pendingFps=0
+            const resolve=this._pickDone
+            this._pickDone=null
+            if(resolve)resolve(false)
+        },
+        pickFps(f){
+            if(!this.ready||!this.visible||this.dead||this.modal||!LEVELS.includes(f)||(this.busy && this.busy!=='fps'))return
+            if(this.retired){this.info('已停止适配',this.retired+' 暂无稳定的调帧方式，可使用上传诊断功能。');return}
+            if(!this.busy && f===this.appliedFps && f===this.savedFps){this.cancelPick();return}
+            this.cancelPick(f)
+            this.pendingFps=f
+            this._due=Date.now()+240
+            const result=new Promise(resolve=>{this._pickDone=resolve})
+            this.planPick()
+            return result
+        },
+        planPick(){
+            if(this.busy || !this.pendingFps)return
+            const revision=this.pickRevision
+            const ms=Math.max(0,this._due-Date.now(),(this._nextPick||0)-Date.now())
+            this.later('pick',()=>this.commitPick(revision),ms)
+        },
+        async commitPick(revision){
+            if(revision!==this.pickRevision)return
+            const f=this.pendingFps,done=this._pickDone
+            if(!f||this.busy||this.modal||!this.visible||this.dead){this.cancelPick();return}
+            if(Date.now()<Math.max(this._due,this._nextPick||0)){this.planPick();return}
+            this._pickDone=null;this.pendingFps=0
+            if(f===this.appliedFps && f===this.savedFps){this.selectedFps=0;if(done)done(true);return}
+            this.busy='fps';this._nextPick=Date.now()+1200
+            let ok=false
+            try{ok=await this.apply(f,revision)}catch(_){if(revision===this.pickRevision && this.visible&&!this.dead)this.info('档位未更改','请稍后再试。')}
+            finally{
+                this.busy=''
+                if(revision===this.pickRevision)this.selectedFps=0
+                if(done)done(ok)
+                if(this.pendingFps && this.visible && !this.dead && !this.modal)this.planPick()
+            }
+        },
+        stopDrive(){clearInterval(this._drive);this._drive=null;this.driveOn=false;this.driveFlip=false},
+        async measure(retry,deadline=0){
+            const epoch=this.session, original=this.fps
+            let expired=false,limit
+            const live=()=>!expired && this.visible && !this.dead && epoch===this.session
+            let changed=false, sample={ok:false}
+            this.restoreError=false
+            let pending=null, restoring=null
+            const restore=()=>{
+                if(!changed) return Promise.resolve(true)
+                if(!restoring) restoring=Promise.resolve(pending).then(()=>setLevel(original))
+                return restoring
+            }
+            this._restore=restore
+            const change=async f=>{
+                if(!live()) return null
+                changed=true; this.stage=f===10?'28%':'64%'
+                pending=setLevel(f)
+                const ok=await pending
+                return live()?ok:null
+            }
+            const drive=start=>{
+                this.stopDrive()
+                if(start && live()){
+                    this.driveOn=true
+                    this._drive=setInterval(()=>{this.driveFlip=!this.driveFlip},16)
+                }
+                return ()=>this.stopDrive()
+            }
+            try {
+                if(deadline){
+                    const result=probeFps(cmd=>live()?sh(cmd):'',change,drive)
+                    const cutoff=new Promise(resolve=>{limit=setTimeout(()=>{
+                        expired=true;this.stopDrive();resolve({ok:false,err:'deadline'})
+                    },Math.max(1,deadline-Date.now()-3200))})
+                    sample=await Promise.race([result,cutoff])
+                    clearTimeout(limit)
+                }else sample=await probeFps(sh,change,drive)
+                if(retry && live() && sample.ok && !sample.referenceOnly && (sample.ratio<1.2 || sample.ratio>10)){
+                    this.message='首轮波动较大，正在复测…'
+                    sample=await probeFps(sh,change,drive)
+                }
+            } finally {
+                this.stopDrive();this.stage='90%'
+                clearTimeout(limit)
+                const recovered=restore()
+                if(deadline && changed){
+                    const timeout=new Promise(resolve=>{limit=setTimeout(()=>resolve(false),Math.max(1,deadline-Date.now()-150))})
+                    this.restoreError=!await Promise.race([recovered,timeout]);clearTimeout(limit)
+                }else this.restoreError=!await recovered
+                this._restore=null
+            }
+            if(expired)return {ok:false,err:'deadline',attempted:changed}
+            return live()?sample:{ok:false,err:'interrupted'}
+        },
+        doCheckFpsCapability(){return this.run('probe',async()=>{
+            this.stage='5%';this.show('wait','正在检测帧率调节','约需 5 秒。请保持屏幕静止，异常时会复测一次。')
+            const r=await this.measure(true)
+            this.t10=r.ticks10||'–';this.t60=r.ticks60||'–';this.ratio=r.ok?r.ratio+'x':'–'
+            this.checkBadge=r.ok?this.ratio:''
+            const ref=!!(r.ok && r.referenceOnly)
+            const unknown=!r.ok || (this.restoreError && !ref)
+            this.checkState=unknown?'unknown':r.effective && !ref && !this.retired?'yes':'no'
+            const title=unknown?(this.restoreError?'档位恢复未确认':'检测未完成'):
+                this.checkState==='yes'?'帧率调节可用':'帧率调节不可用'
+            let msg=this.checkState==='yes'?'两档负载差异明显。负载比仅反映调节响应。':'本次负载差异不足，建议空闲时再测。'
+            if(this.retired)msg=this.retired+' 已停止适配，结果仅供参考。'
+            if(ref)msg='调帧请求未获完整确认，负载比仅供参考。'
+            if(unknown)msg='未取得完整的两档样本，请在前台重试。'
+            if(this.restoreError)msg=ref?'调档和恢复未确认，请重新选择原档位。':'请重新选择原档位。'
+            console.warn('[PS] probe '+this.t10+'/'+this.t60+' restore='+!this.restoreError)
+            this.show('result',title,msg)
+        })},
+        askConfirm(action){
+            if(!this.available()||!Object.prototype.hasOwnProperty.call(CONFIRM,action)) return
+            this.action=action;this.show('confirm',CONFIRM[action][0],CONFIRM[action][1])
+        },
+        runConfirmed(){
+            if(this.modal!=='confirm'||this.busy) return
+            const action=this.action;this.dismiss()
+            return this.run(action,async()=>{
+                if(action==='reset'){
+                    const ok=await setStartup(this.dir,false,this.fps)
+                    await this.readStartup()
+                    if(!ok){this.info('还原未完成','无法确认开机保持已关闭。');return}
+                    if(await this.apply(30)) this.info('设置已还原','开机保持已关闭，已请求 30 FPS。')
+                } else if(action==='clean'){
+                    const before=await logKB()
+                    const ok=before!==null && await sh(LOG_FILES+'rm -f "$f" || exit 1; done; echo DONE')==='DONE'
+                    const after=await logKB()
+                    this.logSizeText=after===null?'–':sizeText(after)
+                    if(ok && after!==null) this.info('日志已清理','本次释放约 '+sizeText(Math.max(0,before-after)))
+                    else this.info('清理未完成','请检查日志目录和文件状态。')
+                } else if(action==='reboot') await sh('sync; (sleep 1; reboot) >/dev/null 2>&1 &')
+                else if(action==='poweroff') await sh('sync; (sleep 1; if command -v safe_powerdown >/dev/null; then safe_powerdown nodelay; else poweroff; fi) >/dev/null 2>&1 &')
+            })
+        },
