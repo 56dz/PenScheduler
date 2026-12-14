@@ -1,0 +1,438 @@
+/* 笔上调度 v1.0.1 —— M3 浅色（种子 #315DA8）
+ * 规范：px 单位不可省略；6 位 hex；无 emoji
+ */
+
+.page { background-color: #f3f3fa; }
+
+/* ── 顶部标题栏 ───────────────────────────── */
+.header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+.appTitle {
+    font-size: 17px;
+    font-weight: bold;
+    color: #1a1b20;
+}
+.scrollHint {
+    font-size: 10px;
+    color: #9aa0a6;
+    flex: 1;
+    text-align: center;
+}
+.statusRow { flex-direction: row; align-items: center; }
+.statusPill {
+    height: 22px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-left: 5px;
+    border-radius: 11px;
+    background-color: #e8e7ee;
+    justify-content: center;
+    align-items: center;
+}
+.statusText { font-size: 11px; color: #44474f; }
+
+/* ── 横向栏目容器 ─────────────────────────── */
+.railWrap { position: absolute; }
+.rail { flex-direction: row; }
+
+.card {
+    background-color: #ffffff;
+    border-radius: 16px;
+    padding: 13px;
+    border-width: 1px;
+    border-color: #e1e2ec;
+    margin-right: 8px;
+    flex-direction: column;
+}
+.cardWide { background-color: #f9f9ff; }
+.cardTitle { font-size: 12px; color: #44474f; }
+.cardBig { font-size: 26px; font-weight: bold; color: #1a1b20; }
+.bigUnit { font-size: 12px; color: #74777f; margin-left: 4px; margin-bottom: 4px; }
+.bigRow { flex-direction: row; align-items: flex-end; margin-top: 3px; }
+.bigOk { color: #445e91; }
+.bigOff { color: #74777f; }
+.cardHint { font-size: 9px; color: #74777f; margin-top: 2px; }
+.subTitle {
+    font-size: 10px;
+    color: #9aa0a6;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+/* ── 工具列表 ─────────────────────────────── */
+.toolList { margin-top: 6px; }
+.toolRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    border-bottom-width: 1px;
+    border-bottom-color: #e1e2ec;
+}
+.toolLeft { flex: 1; margin-right: 8px; }
+.toolName { font-size: 13px; color: #1a1b20; font-weight: bold; }
+.toolDesc { font-size: 10px; color: #74777f; margin-top: 2px; }
+.toolAction {
+    font-size: 12px;
+    color: #445e91;
+    font-weight: bold;
+}
+
+/* ── CPU 四核（2x2）─────────────────────── */
+.coreGrid { flex-direction: row; flex-wrap: wrap; margin-top: 4px; }
+.coreCell {
+    width: 50%;
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 1px;
+}
+.coreLabel { font-size: 9px; color: #74777f; margin-right: 3px; }
+.coreVal { font-size: 13px; font-weight: bold; color: #1a1b20; }
+
+/* ── 状态监控：电池部分 ──────────────────── */
+.divider {
+    height: 1px;
+    background-color: #e1e2ec;
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+.batteryRow {
+    flex-direction: row;
+    align-items: flex-end;
+}
+.batteryBig { font-size: 22px; font-weight: bold; color: #445e91; }
+.batteryPct { font-size: 12px; color: #74777f; margin-bottom: 4px; margin-left: 2px; }
+.batteryGrid {
+    flex-direction: row;
+    margin-top: 2px;
+    margin-bottom: 14px;
+}
+.bgCell {
+    width: 33%;
+    align-items: flex-start;
+}
+
+/* ── 按钮 ─────────────────────────────────── */
+.chipRow { flex-direction: row; margin-top: 7px; }
+.chip {
+    height: 34px;
+    padding-left: 12px;
+    padding-right: 12px;
+    margin-right: 6px;
+    border-radius: 17px;
+    background-color: #e8e7ee;
+    justify-content: center;
+    align-items: center;
+    transition-property: background-color, opacity;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+}
+.chipText {
+    font-size: 13px;
+    color: #44474f;
+    transition-property: color;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+}
+.chipOn { background-color: #445e91; }
+.chipTextOn { color: #ffffff; }
+.chipDanger { background-color: #ffdad6; }
+.chipTextDanger { color: #93000a; }
+
+.chipGrid { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+.chipGridItem {
+    /* 每行 3 个，留 5px 间隙：33.33% - 5px */
+    width: 32%;
+    margin-right: 2%;
+    margin-bottom: 5px;
+    padding-left: 0px;
+    padding-right: 0px;
+}
+
+/* ── 电池信息行 ───────────────────────────── */
+.infoLine { flex-direction: row; justify-content: space-between; margin-top: 4px; }
+.infoK { font-size: 9px; color: #74777f; }
+.infoV { font-size: 10px; color: #44474f; font-weight: bold; }
+
+/* ── 关于栏目（双倍宽）───────────────────── */
+.aboutWrap {
+    flex: 1;
+    justify-content: center;
+}
+.aboutRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+.aboutIcon {
+    width: 88px;
+    height: 88px;
+    justify-content: center;
+    align-items: center;
+    margin-right: 22px;
+}
+.aboutIconImg {
+    width: 88px;
+    height: 88px;
+    border-radius: 20px;
+}
+.aboutMain {
+    justify-content: center;
+}
+.aboutName {
+    font-size: 39px;
+    font-weight: bold;
+    color: #1a1b20;
+}
+.aboutVer {
+    font-size: 16px;
+    color: #74777f;
+    margin-top: 6px;
+}
+.aboutMeta {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 16px;
+}
+.metaItem {
+    align-items: center;
+    margin-left: 24px;
+    margin-right: 24px;
+}
+.metaLabel {
+    font-size: 14px;
+    color: #9aa0a6;
+}
+.metaValue {
+    font-size: 20px;
+    font-weight: bold;
+    color: #1a1b20;
+    margin-top: 4px;
+}
+
+/* ── 确认弹窗 ────────────────────────────── */
+.dialogMask {
+    position: fixed;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    background-color: rgba(0, 0, 0, 0.45);
+    justify-content: center;
+    align-items: center;
+    /* 阻止触摸穿透到下层 */
+    pointer-events: auto;
+}
+
+.dialogCard {
+    background-color: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+    align-items: center;
+    overflow: hidden;
+}
+
+.dialogTitle {
+    font-size: 16px;
+    font-weight: bold;
+    color: #1a1b20;
+    margin-bottom: 5px;
+}
+
+.dialogDesc {
+    font-size: 11px;
+    color: #74777f;
+    text-align: center;
+    margin-bottom: 16px;
+    line-height: 16px;
+    lines: 4;
+    text-overflow: ellipsis;
+}
+
+.dialogBtns {
+    flex-direction: row;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.dialogBtn {
+    flex: 1;
+    height: 36px;
+    border-radius: 18px;
+    background-color: #f3f3fa;
+    justify-content: center;
+    align-items: center;
+    margin-right: 8px;
+}
+
+.dialogBtn:last-child {
+    margin-right: 0px;
+}
+
+.dialogBtnPrimary {
+    background-color: #445e91;
+}
+
+.dialogBtnText {
+    font-size: 13px;
+    color: #44474f;
+}
+
+.dialogBtnTextPrimary {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+/* ── 大按钮（上传日志/公告）────────────────── */
+.bigBtnRow {
+    flex-direction: row;
+    margin-top: 8px;
+}
+
+.bigBtn {
+    flex: 1;
+    height: 34px;
+    border-radius: 17px;
+    background-color: #eef0f6;
+    justify-content: center;
+    align-items: center;
+    margin-right: 8px;
+    transition-property: background-color;
+    transition-duration: 160ms;
+    transition-timing-function: ease;
+}
+
+.bigBtnOn {
+    background-color: #445e91;
+}
+
+.bigBtn:last-child {
+    margin-right: 0px;
+}
+
+.bigBtnDim {
+    background-color: #99a5bd;
+}
+
+.bigBtnText {
+    font-size: 12px;
+    color: #44474f;
+    font-weight: bold;
+}
+
+.bigBtnTextOn {
+    color: #ffffff;
+}
+
+.bigBtnHint {
+    font-size: 9px;
+    color: #74777f;
+    margin-top: 4px;
+    line-height: 13px;
+    width: 100%;
+}
+
+/* ── 关于页联系方式 ────────────────────────── */
+.aboutContact {
+    font-size: 11px;
+    color: #9aa0a6;
+    text-align: center;
+    margin-top: 14px;
+    width: 100%;
+}
+
+/* ── 公告弹窗 ──────────────────────────────── */
+.annCard {
+    background-color: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+}
+
+.annTitle {
+    font-size: 16px;
+    font-weight: bold;
+    color: #1a1b20;
+    margin-bottom: 10px;
+}
+
+.annBody {
+    margin-bottom: 14px;
+}
+
+.annText {
+    font-size: 11px;
+    color: #44474f;
+    line-height: 17px;
+}
+
+.annInner {
+    width: 100%;
+}
+
+/* 探针闪烁元素：1px，几乎不可见，仅驱动重绘 */
+.probeDot {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 1px;
+    height: 1px;
+}
+.probeDotA { background-color: #000000; }
+.probeDotB { background-color: #ffffff; }
+
+
+/* 工具栏目滚动容器 */
+.toolScroll {
+    flex: 1;
+}
+
+/* 布局选择弹窗 */
+.layoutOpts {
+    width: 100%;
+}
+.layoutScroll {
+    width: 100%;
+    margin-top: 6px;
+}
+
+.layoutOpt {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: #f7f8fa;
+    border-width: 1px;
+    border-color: #e3e5ec;
+    margin-bottom: 6px;
+}
+
+.layoutOptOn {
+    background-color: #e8edf7;
+    border-color: #445e91;
+}
+
+.layoutOptName {
+    font-size: 12px;
+    font-weight: bold;
+    color: #1a1b20;
+    margin-bottom: 1px;
+}
+
+.layoutOptDesc {
+    font-size: 9px;
+    color: #74777f;
+}
+
+.layoutOptTextOn {
+    color: #445e91;
+}
+
+/* 不支持调节帧率时的提示 */
+.unsupportedHint {
+    font-size: 11px;
+    color: #c62828;
+    margin-top: 8px;
+    line-height: 15px;
+}
