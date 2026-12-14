@@ -19,8 +19,4 @@ if '--qjsc' in __import__('sys').argv:
     subprocess.run(['cc','-O2','-D_GNU_SOURCE','-DCONFIG_VERSION="2020-07-05"','-o',str(out),*[str(work/x)for x in ['qjsc.c','quickjs.c','libregexp.c','libunicode.c','cutils.c','quickjs-libc.c']],'-lm','-ldl','-lpthread'],check=True)
     print(out)
 else:
-    flags=['-std=c11','-O1','-Wno-unused-parameter','-Wno-cast-function-type']
-    out=root/'.build/native-test';lib=root/'.build/native/libps-host.so';lib.parent.mkdir(exist_ok=True)
-    subprocess.run(['cc',*flags,'-fPIC','-shared','-o',str(lib),'native/penscheduler.c','-lpthread'],check=True)
-    subprocess.run(['cc',*flags,'-D_GNU_SOURCE','-DCONFIG_VERSION="2020-07-05"','-rdynamic','-o',str(out),'tests/native.c',*[str(work/x)for x in ['quickjs.c','libregexp.c','libunicode.c','cutils.c']],'-lm','-ldl','-lpthread'],check=True)
-    subprocess.run([out,lib],check=True,timeout=30)
+    raise SystemExit('Use --qjsc to build the formal bytecode compiler. Native research is on development/own-native-module.')
