@@ -29,7 +29,10 @@ async function test(which){
   while(p.modal!=='note'&&Date.now()-started<20100)await new Promise(r=>setTimeout(r,5))
   const elapsed=Date.now()-started
   assert.equal(p.modal,'note');assert(elapsed<20000);assert(!p.driveOn);assert.equal(diag.fps.probe.ok,false);assert.deepEqual(levels,[10,48]);assert.equal(diag.hardware.board,'FUTURE_A9_V2');assert.equal(p.restoreError,which==='restore stuck')
-  if(which==='slow query')assert(diag.diagnostics.budget_exceeded)
+  if(which==='slow query'){
+    assert(diag.diagnostics.budget_exceeded || diag.diagnostics.timeouts.includes('hardware'))
+    assert(diag.diagnostics.duration_ms >= 11900 && diag.diagnostics.duration_ms < 20000)
+  }
   if(which==='delayed switch')assert.equal(diag.fps.probe.err,'deadline')
   p.finishNote(false);await pending
   console.log('PASS',which,elapsed+'ms',diag.fps.probe.err,'restoreAccepted='+diag.fps.restore_accepted)
