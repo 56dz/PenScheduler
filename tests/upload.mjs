@@ -6,7 +6,7 @@ import {createHmac} from 'node:crypto'
 const read=p=>fs.readFileSync(p,'utf8')
 const lib=await import('data:text/javascript;base64,'+Buffer.from(read('src/lib/report.js')).toString('base64'))
 const legacy=JSON.parse(read('tests/legacy-fields.json'))
-const source=['core','startup','page','actions','network','lifecycle'].map(n=>read(`view/${n}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=').replace('__VERSION__','1.0.8').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid'))
+const source=read('tests/mock-native.js')+'\n'+['core','startup','page','actions','network','lifecycle'].map(n=>read(`view/${n}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=').replace('__VERSION__','1.0.8').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid'))
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 async function test(reject){
  let seen,body,posted,active=false,reads=0,i=0
@@ -19,7 +19,7 @@ async function test(reject){
    }
    if(cmd.startsWith('umask 077;')){body=cmd.split("printf %s '")[1].split("' > ")[0];return 'SAVED'}
    if(cmd.includes('/api/upload')){
-     const ts=cmd.match(/X-Timestamp: (\d+)/)[1];seen=cmd.includes(createHmac('sha256','fake').update(body+ts).digest('hex'));posted=JSON.parse(body);return '{"ok":true,"id":"test"}\n200'
+     seen=cmd.includes('/api/upload-public')&&!cmd.includes('X-Signature:')&&!cmd.includes('X-Timestamp:');posted=JSON.parse(body);return '{"ok":true,"id":"test"}\n200'
    }
    if(cmd.startsWith('rm -f '))return ''
    reads++

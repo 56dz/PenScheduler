@@ -24,9 +24,13 @@
 
 X3S 与 P5 的关键调帧架构一致：RK3566、Linux 4.19、Wayland/Weston、缺少当前运行时控制接口。不能只凭芯片或一条好评判断支持。分发规则见 [distribution.json](distribution.json)。
 
-## 原生依赖边界
+## 完整源码构建
 
-**本仓库不再分发现用 Bridge 原生库。** 其确切来源与许可尚未确认。GPL 适用于本项目及已确认上游代码，不会自动赋予第三方二进制再分发权。默认构建只生成页面字节码；不能单独作为完整可运行 AMR 安装。自行合法取得兼容 Bridge 后可设置 `BRIDGE_SO` 在本地打包。见 [NOTICE.md](NOTICE.md)。
+当前工作分支包含项目自己的 GPL 原生模块 `native/penscheduler.c`。只使用官方 MIT QuickJS 接口头，原许可不明的 Bridge 不参与构建。默认构建完整 AMR；不需要私人 `.so`、上传密钥或旧源码归档。
+
+`pull_request`、main 推送和手动触发运行同一套 GitHub Actions。工作流从公开源码编译目标原生库、固定版本 qjsc、页面与完整 AMR，并上传 AMR 和 SHA256SUMS Artifact。PR 的构建不使用生产凭据、部署权限或自动发布权限。
+
+**新原生模块目前已通过官方 QuickJS 宿主测试，真实 Falcon 加载与正式设备验收待完成。** 在设备验收通过前，Actions 产物应按构建候选对待，不能仅凭 CI 成功宣称已可上架。
 
 历史版本恢复情况见 [docs/HISTORY.md](docs/HISTORY.md)。
 
@@ -36,22 +40,27 @@ X3S 与 P5 的关键调帧架构一致：RK3566、Linux 4.19、Wayland/Weston、
 
 ## 构建
 
-详见 [docs/BUILD.md](docs/BUILD.md)。推荐 Node.js 22、Python 3.12、pnpm 10。Falcon 的编译链和原生 Bridge 有运行时约束；浏览器预览不能替代真机验证。
+详见 [docs/BUILD.md](docs/BUILD.md)。推荐 Node.js 22、Python 3.12、pnpm 10。Falcon 的编译链和原生模块有运行时约束；浏览器预览不能替代真机验证。
 
 ```sh
 pnpm install --frozen-lockfile
-python3 tools/prepare_cli.py
+python3 tools/quickjs.py --qjsc
+QJSC_PATH="$PWD/.build/quickjs/qjsc" python3 tools/prepare_cli.py
 pnpm test
 sh build.sh
 ```
 
-默认构建不包含维护者的日志服务地址、签名配置或 IP 回退。需要自行部署诊断服务时，复制 `config.example.json` 为被忽略的 `config.local.json`，填写自己的 HTTPS 服务和签名参数；也可用 `PENSCHEDULER_CONFIG` 指定文件。未配置时公告和网络上报不发出请求，其他功能保留。**客户端内置的共享签名参数不能被视为可靠的客户端身份认证。** 服务端需要独立限流和安全配置。
+正式公开服务域名、IP 回退与关于页保持原设计。客户端不包含服务器密钥；诊断请求改用 `/api/upload-public`。对应的追加式服务端补丁位于 `server-public/`，保留原签名接口并接受完整有界诊断、未知机型和可选备注。**生产入口尚未部署，需要维护者批准并完成联调。** 公告仍使用原公开路径。
+
+如需使用自己的 HTTPS 服务，可用 `config.local.json` 或 `PENSCHEDULER_CONFIG` 覆盖 origin。不要在构建配置中放账户凭据。
 
 ## 源码结构
 
 ```text
 view/               页面模板、行为片段和私有恢复脚本
-src/lib/report.js   详细诊断、签名及双档采样
+src/lib/report.js   详细诊断与双档采样
+native/             项目 GPL 原生模块及官方 MIT 接口头
+server-public/      兼容既有生产接口的追加式公开上报候选
 src/base-page.js    Falcon 页面生命周期
 server/             可独立部署的标准库服务端候选与管理页面
 tools/    构建准备、页面组装、包完整性检查

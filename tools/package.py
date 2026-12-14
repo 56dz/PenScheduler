@@ -1,19 +1,20 @@
 from pathlib import Path as P
 from zipfile import ZipFile, ZIP_STORED
-import hashlib, json, os
+import hashlib, json, os, struct
 pkg=json.loads(P('package.json').read_text())
 appid,v=pkg['appid'],pkg['version']
-so='libs/arm64/libjsapi_bridge.so'
+so='libs/arm64/libjsapi_penscheduler.so'
 js=['app.js.bin','index.js.bin','about.js.bin']
 with ZipFile(appid+'.'+v.replace('.','_')+'.amr') as z:
     data={k:z.read(k) for k in z.namelist() if not k.endswith('/')}
 m=json.loads(data.pop('manifest.json'))
 assert v=='1.0.8'
 assert m['appid']==appid and m['version']==v and m['quickjs']==pkg['quickjs']
-bridge=os.environ.get('BRIDGE_SO')
-if not bridge:raise SystemExit('BRIDGE_SO is required for a complete AMR; see NOTICE.md')
-data[so]=P(bridge).read_bytes()
-assert hashlib.md5(data[so]).hexdigest()=='596874907697fdbd1c8faed0bb34222f'
+native=P('.build/native/libjsapi_penscheduler.so')
+if not native.is_file():raise SystemExit('Run python3 tools/build_native.py first')
+data[so]=native.read_bytes()
+assert data[so][:4]==b'\x7fELF' and struct.unpack_from('<H',data[so],18)[0]==183
+assert b'custom_init_jsapis' in data[so] and b'jsapi_check_unload' in data[so]
 assert all(data[k][0]==1 for k in js)
 assert b'PSBENCH' not in data[js[1]] and b'QA10' not in data[js[1]] and b'REVQA' not in data[js[1]] and b'HOLD108' in data[js[1]] and b'PS108' in data[js[1]] and b'driveFlip' in data[js[1]]
 assert data['app_icon.png']==P('app_icon.png').read_bytes() and any(k.startswith('images/') for k in data)

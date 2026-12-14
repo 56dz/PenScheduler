@@ -1,10 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),cp=require('node:child_process')
 const read=p=>fs.readFileSync(p,'utf8')
-const source=['core','startup','page','actions','network','lifecycle'].map(name=>read(`view/${name}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','const root=').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid')).replace('/*HOLD_SOURCE*/null',JSON.stringify(read('view/hold.sh')))
+const source=read('tests/mock-native.js')+'\n'+['core','startup','page','actions','network','lifecycle'].map(name=>read(`view/${name}.js`)).join('\n').replace(/^import .+$/gm,'').replace('export default','const root=').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid')).replace('/*HOLD_SOURCE*/null',JSON.stringify(read('view/hold.sh')))
 const fixture=fs.mkdtempSync('/tmp/penscheduler-')
 const d='/userdisk/secondary/miniapp/data/mini_app/pkg/8001910000000099/data', hook=fixture+'/userdisk/skip_re/skip_login.sh', logs=fixture+'/userdata/applog'
 for(const dir of [fixture+d,logs,fixture+'/userdisk/skip_re'])fs.mkdirSync(dir,{recursive:true})
-const tick=()=>new Promise(r=>setImmediate(r))
+const tick=()=>new Promise(r=>setTimeout(r,120))
 const trace=[],calls=[],levels=[]
 let denied=false, fail=false, hide=false, device, post=0
 async function execute(cmd){

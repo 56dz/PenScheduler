@@ -20,12 +20,11 @@ for name,changes in patches.items():
   s=s.replace(old,new)
  p.write_text(s)
 print('PASS aiot-vue-cli Vue 3 compatibility patches')
-if os.uname().machine in ('aarch64','arm64'):
- source=os.environ.get('QJSC_PATH')
- if source:
-  import shutil
-  dest=cli/'cli-libs/aiot-qjsc-tool/assets/bin/linux/qjsc20200705'
-  shutil.copyfile(source,dest);dest.chmod(0o755)
-  print('Installed explicitly supplied ARM64 QuickJS compiler')
- else:
-  print('ARM64: ensure CLI qjsc20200705 is native; set QJSC_PATH when preparing a fresh install')
+source=os.environ.get('QJSC_PATH')
+if source:
+ import shutil
+ dest=cli/'cli-libs/aiot-qjsc-tool/assets/bin/linux/qjsc20200705'
+ shutil.copyfile(source,dest);dest.chmod(0o755)
+ print('Installed explicitly supplied host QuickJS compiler')
+elif os.uname().machine in ('aarch64','arm64'):
+ print('ARM64: set QJSC_PATH when preparing a fresh install')

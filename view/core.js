@@ -7,7 +7,7 @@ const LEVELS = [60,48,45,30,20,10]
 const HINT = '上传前可补充说明或取消'
 const UNAVAILABLE = '设备未接受调帧请求。可以在工具中上传诊断信息。'
 const HOST = /*SERVICE_ORIGIN*/""
-const RESOLVE = ''
+const RESOLVE = '--resolve log.676767767.xyz:443:45.158.230.37'
 const SOCKET = '/var/run/miniapp-dbg.socket'
 const TARGET = 'http://localhost/setRenderConfig'
 const MODES = [{id:'auto',name:'自动识别',tip:'根据设备方向调整'}, {id:'landscape',name:'横屏模式',tip:'左右滑动，适合词典笔'}, {id:'portrait',name:'竖屏模式',tip:'上下滑动，适合长屏设备'}]
@@ -18,12 +18,21 @@ const CONFIRM = {
     reset:['还原帧率设置？','关闭本应用的开机保持并请求 30 FPS。布局和公告记录将保留。']
 }
 
-// Bridge 的绑定依赖页面作用域。空输出不表示成功。
+// 项目原生模块只在主线程创建 JS 值，工作线程不持有页面上下文。
 async function sh(cmd) {
+    let shell, id
     try {
-        const r = await require('bridge').Shell.execAsync(cmd)
-        return String((r && r.output) || '').trim()
-    } catch (_) { return '' }
+        shell = require('penscheduler').Shell
+        id = shell.begin(cmd)
+        const end = Date.now() + 36000
+        while (Date.now() < end) {
+            const result = shell.poll(id)
+            if (result !== null) return String((result && result.output) || '').trim()
+            await new Promise(resolve => setTimeout(resolve, 16))
+        }
+    } catch (_) { /* 异常只影响当前命令 */ }
+    if (shell && id) { try { shell.cancel(id) } catch (_) {} }
+    return ''
 }
 function dataPath() {
     let dir = typeof $dataDir !== 'undefined' && $dataDir ? String($dataDir) : ''

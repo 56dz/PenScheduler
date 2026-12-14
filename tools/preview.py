@@ -5,7 +5,7 @@ html=P('view/template.html').read_text().split('<template>')[1].split('</templat
 html=html.replace('class="name">笔上调度','class="name">笔上调度 · 演示').replace('class="rail"','class="rail" :class="isPortraitV?\'vertical\':\'horizontal\'"')
 css=P('src/pages/index/index.less').read_text()
 code='\n'.join(P('view/'+s+'.js').read_text() for s in ['core','startup','page','actions','network','lifecycle'])
-core=code[code.index('const APP_VERSION'):code.index('// Bridge')]+code[code.index('function readings'):code.index('function sizeText')]
+core=code[code.index('const APP_VERSION'):code.index('async function sh(cmd)')]+code[code.index('function readings'):code.index('function sizeText')]
 code=core+code[code.index('const px ='):code.index('        async monitor()')]+code[code.index('        // selectedFps'):code.index('        stopDrive()')]+code[code.index('        askConfirm('):code.index('        runConfirmed()')]
 code=code.replace('export default','const root=').replace('__VERSION__',json.loads(P('package.json').read_text())['version'])
 vue=P('node_modules/vue/dist/vue.global.prod.js').read_text()

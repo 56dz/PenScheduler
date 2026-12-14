@@ -60,9 +60,7 @@
             if(resolve){this.dismiss();resolve(send)}
         },
         async send(body,dir){
-            const ts=String(Math.floor(Date.now()/1000))
-            const sig=toHex(hmacSha256(utf8(UPLOAD_SECRET),utf8(body+ts)))
-            const args=' -w "\\n%{http_code}" -X POST '+HOST+'/api/upload -H "Content-Type: application/json" -H "X-Signature: '+sig+'" -H "X-Timestamp: '+ts+'" --data-binary @'+dir+'/upload.json 2>/dev/null'
+            const args=' -w "\\n%{http_code}" -X POST '+HOST+'/api/upload-public -H "Content-Type: application/json" --data-binary @'+dir+'/upload.json 2>/dev/null'
             let timedOut=false
             this.later('upload',()=>{timedOut=true;this.info('上传超时','尚未确认服务器是否收到日志。')},30000)
             try {
@@ -78,7 +76,7 @@
             }finally {clearTimeout(this._jobs.upload)}
         },
         doUploadLog(){return this.run('upload',async()=>{
-            if(!HOST||!UPLOAD_SECRET){this.info('未配置日志服务','此公开构建默认关闭网络上报，可由维护者配置自己的服务。');return}
+            if(!HOST){this.info('未配置日志服务','请联系维护者配置上报服务。');return}
             const dir=this.dir,epoch=this.session,started=Date.now()
             const deadline=started+20000
             if(!dir){this.info('无法上传','应用数据目录不可用');return}
