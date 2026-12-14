@@ -1,6 +1,5 @@
         hint(text,ms){this.uploadText=text;this.later('hint',()=>{this.uploadText=HINT},ms||6000)},
         async announcement(silent){
-            if(!HOST){if(!silent)this.hint('本构建未配置公告服务');return}
             if(!this.ready||this.annLoading||this.pendingFps||this.busy||!this.visible||this.dead||(this.modal && this.modal!=='ann')) return
             const epoch=this.session
             this.annLoading=true;this.annError=''
@@ -78,7 +77,6 @@
             }finally {clearTimeout(this._jobs.upload)}
         },
         doUploadLog(){return this.run('upload',async()=>{
-            if(!HOST||!UPLOAD_SECRET){this.info('未配置日志服务','此公开构建默认关闭网络上报，可由维护者配置自己的服务。');return}
             const dir=this.dir,epoch=this.session,started=Date.now()
             const deadline=started+20000
             if(!dir){this.info('无法上传','应用数据目录不可用');return}

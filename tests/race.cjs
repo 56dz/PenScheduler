@@ -1,8 +1,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const src=['core','startup','page','actions','network','lifecycle'].map(k=>fs.readFileSync('view/'+k+'.js','utf8')).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=').replace('/*SERVICE_ORIGIN*/""',JSON.stringify('https://logs.example.invalid'))
+const src=['core','startup','page','actions','network','lifecycle'].map(k=>fs.readFileSync('view/'+k+'.js','utf8')).join('\n').replace(/^import .+$/gm,'').replace('export default','this.page=')
 const tick=()=>new Promise(r=>setImmediate(r))
 function fixture(){
- const trace=[], writes=[],env={UPLOAD_SECRET:'fixture',aboutIconImg:'',setTimeout,clearTimeout,setInterval,clearInterval,console,clock:3000,Date:class extends Date{static now(){return env.clock}}}
+ const trace=[], writes=[],env={aboutIconImg:'',setTimeout,clearTimeout,setInterval,clearInterval,console,clock:3000,Date:class extends Date{static now(){return env.clock}}}
  vm.runInNewContext(src+'\nsetLevel=n=>new Promise(resolve=>trace.push({n,resolve}));save=(d,k,v)=>new Promise(resolve=>writes.push({v,resolve}))',Object.assign(env,{trace,writes}))
  const p=Object.assign(env.page.data(),env.page.methods,{_jobs:{},fps:60,savedFps:60,appliedFps:60,ready:true})
  const display=()=>p.selectedFps||p.fps

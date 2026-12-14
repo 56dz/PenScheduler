@@ -1,6 +1,6 @@
 from pathlib import Path as P
 from zipfile import ZipFile, ZIP_STORED
-import hashlib, json, os
+import hashlib, json, os, re
 pkg=json.loads(P('package.json').read_text())
 appid,v=pkg['appid'],pkg['version']
 so='libs/arm64/libjsapi_bridge.so'
@@ -8,11 +8,9 @@ js=['app.js.bin','index.js.bin','about.js.bin']
 with ZipFile(appid+'.'+v.replace('.','_')+'.amr') as z:
     data={k:z.read(k) for k in z.namelist() if not k.endswith('/')}
 m=json.loads(data.pop('manifest.json'))
-assert v=='1.0.8'
+assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',v)
 assert m['appid']==appid and m['version']==v and m['quickjs']==pkg['quickjs']
-bridge=os.environ.get('BRIDGE_SO')
-if not bridge:raise SystemExit('BRIDGE_SO is required for a complete AMR; see NOTICE.md')
-data[so]=P(bridge).read_bytes()
+data[so]=P('src/'+so).read_bytes()
 assert hashlib.md5(data[so]).hexdigest()=='596874907697fdbd1c8faed0bb34222f'
 assert all(data[k][0]==1 for k in js)
 assert b'PSBENCH' not in data[js[1]] and b'QA10' not in data[js[1]] and b'REVQA' not in data[js[1]] and b'HOLD108' in data[js[1]] and b'PS108' in data[js[1]] and b'driveFlip' in data[js[1]]

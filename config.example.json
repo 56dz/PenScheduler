@@ -1,4 +1,3 @@
 {
-  "base_url": "",
-  "upload_secret": ""
+  "note": "Official service and client protocol parameters are built in; no local configuration required."
 }

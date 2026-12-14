@@ -11,19 +11,13 @@ Relevant upstream references:
 
 This repository does not relicense third-party packages. `aiot-vue-cli@1.0.32` and `falcon-ui@2.0.2` declare MIT in their npm metadata; Vue and other transitive packages retain their own licenses. Install them through the lockfile rather than copying `node_modules` into a release.
 
-## Native Bridge is NOT redistributed
+## Formal runtime dependency
 
-The deployed application has used an external AArch64/glibc native module named `libjsapi_bridge.so`. Its precise upstream source and license could not be established from the retained project files. The GPL native example in the historical miniapp project produces a different module and is **not** the corresponding source for this binary.
+The accepted 1.0.8 application uses the original AArch64/glibc `libjsapi_bridge.so`, included under `src/libs/arm64/` for the same build and packaging behavior as the existing release. MD5: `596874907697fdbd1c8faed0bb34222f`.
 
-Consequently:
+This binary's corresponding source and its separate license have not been recovered. Its inclusion does not make it project-authored GPL source. The older upstream `langningchen` native example is a different module and is not presented as corresponding source. Project application source, build inputs and formal client settings are provided; **the full dependency source chain remains incomplete**.
 
-- No copy of that native library is included in Git history or public release assets.
-- Original complete AMR files containing the library and private deployment configuration are not uploaded.
-- Historical releases contain recovered, sanitized application source only. Missing native source is explicitly disclosed.
-- The default build produces UI bytecode, not a complete installable AMR.
-- For local integration only, a maintainer may explicitly supply a legally obtained compatible library via `BRIDGE_SO`. The packer checks the known compatible hash. This input mechanism does not grant redistribution rights or establish GPL compatibility of the resulting combined distribution.
-
-A future fully source-rebuildable native replacement needs separate implementation, license review and device testing. It is not represented as part of the historical versions.
+The independent `development/own-native-module` branch contains the new GPL native implementation and public-upload research. It is not part of the accepted main application and has not been deployed to the production service or substituted into the formal release.
 
 ## QuickJS compiler
 

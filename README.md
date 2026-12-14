@@ -1,71 +1,46 @@
 # 笔上调度 · PenScheduler
 
-面向有道词典笔 Falcon / miniapp 运行环境的帧率工具。当前 `main` 为 **1.0.8 界面修订版**，项目代码使用 **GPL-3.0-or-later**，完整协议见 [LICENSE](LICENSE)。
+有道词典笔 Falcon / miniapp 帧率工具。`main` 为已验收的 **1.0.8 正式主线**。项目原创代码使用 **GPL-3.0-or-later**；上游版权和第三方组件说明见 [NOTICE.md](NOTICE.md)。
+
+## 下载与安装
+
+前往 [Releases](https://github.com/VFearIE/PenScheduler/releases/latest)，下载 `PenScheduler-1.0.8.amr`，通过支持的 miniapp 安装器安装。附件 SHA256SUMS 用于校验下载。不要安装下划线版本的 CLI 中间包。
 
 ## 功能
 
-- 六档目标帧率：60、48、45、30、20、10 FPS。
-- 点选即时更新界面；后台合并 240ms 内的操作，相邻手动请求至少间隔 1.2 秒。迟到回执不会覆盖最新选择。
-- 用户开启保持后，应用私有助手识别桌面进程更换并重新请求保存的档位。助手使用单实例文件锁，关闭保持后退出。
-- CPU 与电池状态监控、横竖布局选择、公告和用户确认后的诊断上传。
-- 两档负载采样。结果显示红绿状态条；不可用弹窗可以直接进入上传流程。
+- 60、48、45、30、20、10 六档目标帧率。
+- 点选立即反馈；后台 240ms 合并及 1.2 秒最小提交间隔，旧回执不覆盖新选择。
+- 用户开启保持后识别桌面进程更换，自动补发保存的档位。
+- CPU、电池监控，横竖屏布局，详细适配诊断与双档负载比。
+- 大号红绿检测结论，不可用弹窗可直接上传运行日志。
 
-**大字显示目标档位，负载比不是实时 FPS。** 接口返回成功仅说明接受请求。系统或第三方原生模块仍可能导致桌面重载，本工具不修改系统库或其他应用来处理这些问题。
+大字表示目标档位，负载比是调节响应的间接指标，不是实时 FPS。保持助手只在用户启用后运行，不修改系统库或其他应用。
 
-## 设备范围
+## 机型
 
-| 板型 / 系列 | 状态 |
-|---|---|
-| 已有 RK3562 Y02、Y02-1、Y07、Orange | 历史日志存在有效响应；实体回归以 X7 Pro 为主 |
-| RK3562 Y16 | 有有效上报样本，覆盖有限 |
-| RK3562_Melon_V0 / X6P | 待适配。存在 Falcon 与 Wayland，但当前固件不提供本项目使用的热调帧路由 |
-| Cherry-3566_V0 / X3S | 停止帧率支持和分发 |
-| Almond_V0 / P5 | 停止帧率支持和分发 |
+已有有效日志覆盖 RK3562 Y02、Y02-1、Y07、Orange；Y16 仅有有限样本。实体回归以 X7 Pro 为主。X6P / `RK3562_Melon_V0` 仍待适配。X3S / `Cherry-3566_V0`、P5 / `Almond_V0` 停止帧率支持和分发。规则见 [distribution.json](distribution.json)。
 
-X3S 与 P5 的关键调帧架构一致：RK3566、Linux 4.19、Wayland/Weston、缺少当前运行时控制接口。不能只凭芯片或一条好评判断支持。分发规则见 [distribution.json](distribution.json)。
+## 社区 PR 与正式构建
 
-## 原生依赖边界
+欢迎提交 PR。每个 PR 和 main 推送都运行 [GitHub Actions](https://github.com/VFearIE/PenScheduler/actions)，使用锁定依赖和固定版本 QuickJS 编译完整 AMR，生成可下载 Artifact。无需维护者密钥、本地参数或构建后的人工补包。
 
-**本仓库不再分发现用 Bridge 原生库。** 其确切来源与许可尚未确认。GPL 适用于本项目及已确认上游代码，不会自动赋予第三方二进制再分发权。默认构建只生成页面字节码；不能单独作为完整可运行 AMR 安装。自行合法取得兼容 Bridge 后可设置 `BRIDGE_SO` 在本地打包。见 [NOTICE.md](NOTICE.md)。
-
-历史版本恢复情况见 [docs/HISTORY.md](docs/HISTORY.md)。
-
-## 使用与历史版本
-
-每个已找回的版本使用独立 Release 和脱敏源码附件，见 [Releases](https://github.com/VFearIE/PenScheduler/releases)。请阅读对应版本的发布说明，历史版本可能包含已撤销的适配方案。不要将带下划线版本号的 CLI 中间包作为完整安装包。
-
-## 构建
-
-详见 [docs/BUILD.md](docs/BUILD.md)。推荐 Node.js 22、Python 3.12、pnpm 10。Falcon 的编译链和原生 Bridge 有运行时约束；浏览器预览不能替代真机验证。
+PR 合并后，main 的产物采用正式版同样的代码、服务配置、原生库和打包流程。上架仍需遵守商店自身的审核、版本与机型要求。推送 `v<package.json版本>` 标签会自动把 AMR 和校验文件附加到对应 Release。
 
 ```sh
 pnpm install --frozen-lockfile
-python3 tools/prepare_cli.py
-pnpm test
+python3 tools/quickjs.py --qjsc
+QJSC_PATH="$PWD/.build/quickjs/qjsc" python3 tools/prepare_cli.py
 sh build.sh
 ```
 
-默认构建不包含维护者的日志服务地址、签名配置或 IP 回退。需要自行部署诊断服务时，复制 `config.example.json` 为被忽略的 `config.local.json`，填写自己的 HTTPS 服务和签名参数；也可用 `PENSCHEDULER_CONFIG` 指定文件。未配置时公告和网络上报不发出请求，其他功能保留。**客户端内置的共享签名参数不能被视为可靠的客户端身份认证。** 服务端需要独立限流和安全配置。
+完整说明见 [docs/BUILD.md](docs/BUILD.md)。
 
-## 源码结构
+## 主线与研究分支
 
-```text
-view/               页面模板、行为片段和私有恢复脚本
-src/lib/report.js   详细诊断、签名及双档采样
-src/base-page.js    Falcon 页面生命周期
-server/             可独立部署的标准库服务端候选与管理页面
-tools/    构建准备、页面组装、包完整性检查
-tests/             模拟回调、上传、重载恢复、布局及超时测试
-```
+主线沿用已过审、已验收的 `bridge` 集成。自研原生模块和无客户端密钥上报方案保存在 [`development/own-native-module`](https://github.com/VFearIE/PenScheduler/tree/development/own-native-module)，属于尚未完成真机验收的独立研究，不参与 main 正式构建，也未部署到生产服务器。
 
-页面行为按构建顺序组合到同一个 Vue 作用域，保留 Bridge 对页面上下文的绑定。`src/pages/index/index.vue` 是生成文件，修改 `view/` 后重新组装。
+## 公开内容
 
-## 隐私与公开构建
+正式版关于页、公开服务域名、IP 回退和客户端内置的协议签名参数保留。该参数在任何发行 AMR 中均可提取，不作为可靠的客户端身份凭据。GitHub Token、后台管理口令、SSH 私钥、用户原始日志、崩溃转储、个人账号和私人备注不入库。
 
-仓库不包含用户日志、崩溃内存转储、账号凭据、设备序列号、设备 MAC、内网 IP、私有备份或个人备注。合成测试数据使用示例值。公开源码对私人构建配置作了替换，不能用私人发行包的校验值校验公开构建。
-
-## 许可与致谢
-
-项目继承的上游文件保留原作者版权头。第三方依赖遵守其各自许可证，不因本项目使用 GPL 而改变许可。来源与原生组件说明见 [NOTICE.md](NOTICE.md)。
-
-维护者：VFearIE。问题反馈请使用本仓库 Issues。
+历史恢复情况见 [docs/HISTORY.md](docs/HISTORY.md)。维护者：VFearIE；欢迎通过 Issues 反馈。

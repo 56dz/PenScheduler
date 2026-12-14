@@ -30,7 +30,6 @@
   "packageManager": "pnpm@10.12.4",
   "license": "GPL-3.0-or-later",
   "author": "VFearIE",
-  "homepage": "https://github.com/VFearIE/PenScheduler",
   "repository": {
     "type": "git",
     "url": "https://github.com/VFearIE/PenScheduler.git"

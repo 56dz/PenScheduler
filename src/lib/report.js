@@ -422,7 +422,7 @@ export async function collectInfo(read,active=()=>true,deadline=Date.now()+20000
                 // ⑪ 温度（降频线索）
                 ' echo TEMP=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null);' +
                 // ⑫ 是否超频/限频
-                ' echo CPOLICY=$(ls /sys/devices/system/cpu/cpufreq/ 2>/dev/null | tr "\\n" ",")'
+                ' echo CPOLICY=$(ls /sys/devices/system/cpu/cpufreq/ 2>/dev/null | tr "\\n" ",")' 
             )
             const dm = {}
             String(diag).split('\n').forEach(function (line) {
@@ -703,7 +703,7 @@ export async function probeFps(sh, setFps, driveRedraw) {
         if(out.ms10<1600 || out.ms60<1600 || out.ms10>2200 || out.ms60>2200 || Math.abs(out.ms60-out.ms10)>180)return {...out,err:'timing_unstable'}
         out.ratio = Math.round(100 * out.ticks60 / out.ticks10) / 100
         out.effective = !out.referenceOnly && out.accepted10 && out.accepted60 && out.ticks60 >= 2 * out.ticks10
-        if(out.referenceOnly)out.reason='set_unconfirmed'
+        if(out.referenceOnly)out.reason='set_unconfirmed' 
         out.ok = true
     } catch (_) { out.err = stage }
     return out

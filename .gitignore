@@ -1,5 +1,6 @@
 node_modules
 node_modules/
+.build/
 .falcon_/
 .falcon_tmp/
 *.amr
@@ -7,7 +8,6 @@ node_modules/
 __pycache__/
 *.pyc
 config.local.json
-config.*.local.json
 .env
 .env.*
 evidence/

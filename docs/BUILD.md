@@ -1,39 +1,23 @@
-# 构建与验证
+# 正式 AMR 构建
 
-## 默认配置
-
-公开构建保留 1.0.8 的页面和调帧行为。日志服务、公告和上传签名默认留空。不要把配置、原始设备日志和生成页面提交到 Git。
-
-1. 安装 Node.js 22、Python 3.12、pnpm 10、系统 `sh`、`zip` / `unzip`。
-2. `pnpm install --frozen-lockfile`。
-3. `python3 tools/prepare_cli.py` 为 aiot-vue-cli 1.0.32 适配 Vue 3。
-4. `pnpm test`，以及 `python3 -B tests/hold.py`、`node tests/profiles.mjs`、`node tests/deadline.mjs`。
-5. `sh build.sh` 默认只生成页面字节码中间包。它缺原生能力，**不能作为完整 AMR 安装**。
-6. 如已自行合法取得兼容原生库，使用 `BRIDGE_SO=/absolute/path/libjsapi_bridge.so sh build.sh` 在本地补全，完整产物为 `8001910000000099.1.0.8.amr`。此二进制没有随公开仓库或 Release 分发。
-
-`tools/package.py` 校验版本、图标、三个 QuickJS 字节码文件及 ARM64 原生库，重新生成并读回 manifest cert。不应把文本 JS 改名 `.js.bin` 冒充字节码。
-
-## ARM64 主机
-
-CLI 通常带 x86-64 的 QuickJS 编译器。在 ARM64 上需要提供 **QuickJS 2020-07-05，不带 CONFIG_BIGNUM** 的本机 `qjsc`。以 `QJSC_PATH=/path/to/qjsc python3 tools/prepare_cli.py` 指定。不要把其他版本编译器混入，设备要求字节码首字节为 `01`。
-
-如需本机编译 qjsc，从 Bellard 官方 QuickJS 2020-07-05 源码开始，在其目录执行：
+当前主线与已验收 1.0.8 使用同一套页面、原生 Bridge、服务地址和客户端协议参数。构建不要求秘密注入或私人历史源码包。`src/pages/index/index.vue` 为生成文件，完整输入位于 `view/` 与 `tools/assemble.py`。
 
 ```sh
-cc -O2 -D_GNU_SOURCE -DCONFIG_VERSION=\"2020-07-05\" \
-  -o qjsc qjsc.c quickjs.c libregexp.c libunicode.c cutils.c quickjs-libc.c \
-  -lm -ldl -lpthread
+pnpm install --frozen-lockfile
+python3 tools/quickjs.py --qjsc
+QJSC_PATH="$PWD/.build/quickjs/qjsc" python3 tools/prepare_cli.py
+sh build.sh
 ```
 
-编译器来源为 https://bellard.org/quickjs/ 。缺少头文件或 C 编译环境时先准备系统工具链。
+使用 Linux、Node.js 22、Python 3.12、pnpm 10.12.4 和系统 C 编译工具。QuickJS 从官方 2020-07-05 源码构建，核对固定 SHA256，禁用 BIGNUM。UI 是 QuickJS 字节码首字节 01。原生库直接使用仓库内已验收的 glibc AArch64 依赖，不重新编译或替换。
 
-## 日志服务
+最终安装包为 `8001910000000099.1.0.8.amr`，下划线版本文件仅为 CLI 中间包。打包脚本核对版本、三个字节码、图标、原生库哈希，并重新生成及回读四项 manifest cert。
 
-维护者可复制 `config.example.json` 为 `config.local.json`，填入自己的 HTTPS origin 与上传签名参数。构建时配置会嵌入客户端，无法作为秘密的客户端身份认证。网络服务未配置时，操作会明确提示未配置。
+## CI 与 Release
 
-服务端候选位于 `server/`，仅使用 Python 标准库。通过环境变量注入服务配置，禁止使用生产口令进行测试。服务端候选与最初私人服务的生产版本可能不同，部署前自行评估代理、配额与数据存储。
+PR 和 main 推送运行同一完整构建，不需要维护者凭据。下载 Artifact 中的 AMR 可直接作为安装测试件。合并后 main 产物沿用正式版流程；商店提交仍须符合商店版本和机型政策。推送与 package.json 匹配的 v 标签将自动附加 AMR 和 SHA256SUMS 到 Release。CI 产物若与本机容器版本有时间戳差异，应比较包内文件及行为，不能只比 ZIP 整体哈希。
 
-## 复验
+## 验证
 
 ```sh
 node tests/race.cjs
@@ -45,7 +29,6 @@ node tests/deadline.mjs
 mkdir -p evidence
 node tests/upload.mjs --fixture
 python3 -B tests/full_contract.py
-(cd server && python3 -B -m unittest test_server && node test_admin.js)
 ```
 
-测试使用合成数据及临时目录，不要求连接设备。应用的系统接口及真实屏幕效果仍需对应设备验收。不要为验证恢复而主动制造桌面崩溃。
+研究分支不进入正式工作流。后台沿用当前签名接口。公开构建与原始发行 AMR 均含客户端共享协议参数，此参数不能证明客户端身份；真正的服务器管理与账户凭据不应入库。第三方原生依赖的对应源码缺失见 NOTICE.md。

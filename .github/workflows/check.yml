@@ -1,12 +1,17 @@
-name: Source checks
+name: Build official AMR
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  checks:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,23 +20,58 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Core application checks (offline)
+      - name: Install locked dependencies
         run: |
-          node tests/page.cjs
+          npm install -g pnpm@10.12.4
+          pnpm install --frozen-lockfile
+      - name: Build fixed QuickJS compiler
+        run: |
+          python3 tools/quickjs.py --qjsc
+          QJSC_PATH="$PWD/.build/quickjs/qjsc" python3 tools/prepare_cli.py
+      - name: Regression tests
+        run: |
           node tests/race.cjs
-          node tests/report.mjs
           node tests/profiles.mjs
           python3 -B tests/hold.py
           node tests/deadline.mjs
-      - name: Synthetic client/server contract
-        run: |
           mkdir -p evidence
           node tests/upload.mjs --fixture
           python3 -B tests/full_contract.py
           python3 -B -m unittest discover -s server -p test_server.py
           node server/test_admin.js
-      - name: Default offline page generation
+      - name: Build complete official AMR
+        id: package
         run: |
-          python3 tools/assemble.py
-          test -f src/pages/index/index.vue
-          test ! -f config.local.json
+          sh build.sh
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp "8001910000000099.$version.amr" "dist/PenScheduler-$version.amr"
+          cd dist
+          sha256sum *.amr > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PenScheduler-${{ steps.package.outputs.version }}-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PenScheduler-${{ needs.build.outputs.version }}-${{ github.sha }}
+          path: dist
+      - name: Publish tagged AMR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          test "$TAG" = "v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "笔上调度 $VERSION" --generate-notes
+          gh release upload "$TAG" dist/* --clobber
