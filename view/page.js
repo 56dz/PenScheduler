@@ -103,9 +103,11 @@ export default {
         async readSettings(){
             const record=Number(await load(this.dir,'target_fps'))
             this.savedFps=LEVELS.includes(record)?record:0
-            this.fps=this.savedFps||this.fallback
             const kb=await logKB();this.logSizeText=kb===null?'–':sizeText(kb)
             await this.readStartup()
+            const native=probeNativeFps()
+            if(native && native.fps) this.appliedFps=native.fps
+            this.fps=(!this.persistent && native && native.fps) ? native.fps : (this.savedFps||this.fallback)
         },
         async readStartup(){
             const s=await startup(this.dir)

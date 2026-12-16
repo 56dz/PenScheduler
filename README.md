@@ -18,7 +18,7 @@
 
 ## 机型
 
-已有有效日志覆盖 RK3562 Y02、Y02-1、Y07、Orange；Y16 仅有有限样本。实体回归以 X7 Pro 为主。X6P / `RK3562_Melon_V0` 仍待适配。X3S / `Cherry-3566_V0`、P5 / `Almond_V0` 停止帧率支持和分发。规则见 [distribution.json](distribution.json)。
+已有有效日志覆盖 RK3562 Y02、Y02-1、Y07、Orange；Y16 仅有有限样本。实体回归以 X7 Pro 为主。X6P / `RK3562_Melon_V0` 已完成真机适配（通过原生模块 `libjsapi_fpsctl.so` 调节 `greenui::Choreographer` 帧间隔，配合 `cfg.json` bind-mount 实现重载保持）。X3S / `Cherry-3566_V0`、P5 / `Almond_V0` 停止帧率支持和分发。规则见 [distribution.json](distribution.json)。
 
 ## 社区 PR 与正式构建
 

@@ -4,13 +4,15 @@
             if(!dir||!live()||this.retired||!LEVELS.includes(this.savedFps))return
             const status=await inspectHold(dir)
             if(!live())return
-            if(status==='LIVE'){this.appliedFps=this.savedFps;return}
+            const native=probeNativeFps()
+            if(status==='LIVE' && (!native || native.fps===this.savedFps)){this.appliedFps=this.savedFps;return}
             if(status==='WAIT'){this.persistNote='等待桌面恢复确认';return}
             if(status==='UNKNOWN'){this.persistNote='未识别保持脚本，原文件已保留';return}
             const ok=await setLevel(this.savedFps)
             if(!live())return
             if(!ok){this.persistNote='未收到恢复确认，点刷新重试';return}
             this.appliedFps=this.savedFps
+            if(renderRoute==='fpsctl') await syncCfgMount(dir,this.savedFps)
             if(status==='LEGACY' && !await installHold(dir,true)){
                 this.persistNote='原保持脚本已保留，仅前台恢复';return
             }
@@ -31,10 +33,16 @@
             }
             this.appliedFps=f;this.fps=f
             if(revision!==this.pickRevision)return false
-            if(this.savedFps===f)return true
+            if(this.savedFps===f){
+                if(this.persistent && renderRoute==='fpsctl') await syncCfgMount(this.dir,f)
+                return true
+            }
             const saved=await save(this.dir,'target_fps',String(f))
             if(!live())return false
-            if(saved)this.savedFps=f
+            if(saved){
+                this.savedFps=f
+                if(this.persistent && renderRoute==='fpsctl') await syncCfgMount(this.dir,f)
+            }
             if(revision!==this.pickRevision)return false
             if(!saved)this.info('档位未保存','接口已接受本次请求，重新打开后可能显示先前的档位。')
             return saved

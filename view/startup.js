@@ -42,18 +42,35 @@ async function inspectHold(dir){
     if(script.startsWith('#!/bin/sh\nF=$(cat '+dir+'/target_fps) || exit 1') && script.includes('http://localhost/setRenderConfig') && script.endsWith('exit 1'))return 'LEGACY'
     return 'UNKNOWN'
 }
+const CFG_PATH='/etc/miniapp/resources/cfg.json'
+async function syncCfgMount(dir,fps){
+    if(!dir||!LEVELS.includes(fps))return false
+    const cmd='D='+quote(dir)+'; SRC='+CFG_PATH+'; ORIG="$D/cfg.orig.json"; CFG="$D/cfg.json"; '+
+        'if ! grep -q " $SRC " /proc/mounts 2>/dev/null; then [ -r "$SRC" ] || exit 1; cp -f "$SRC" "$ORIG" || exit 1; fi; '+
+        '[ -r "$ORIG" ] || exit 1; '+
+        'awk -v fps='+Number(fps)+' \'BEGIN{ins=0} /"fps_max"[[:space:]]*:/{next} {print; if(!ins && /"screen"[[:space:]]*:[[:space:]]*\\{/){print "        \\"fps_max\\": " fps ","; ins=1}} END{if(!ins) exit 1}\' "$ORIG" > "$CFG.new" || { rm -f "$CFG.new"; exit 1; }; '+
+        'if grep -q " $SRC " /proc/mounts 2>/dev/null; then cat "$CFG.new" > "$CFG" && rm -f "$CFG.new" && echo OK; '+
+        'else mv -f "$CFG.new" "$CFG" && mount --bind "$CFG" "$SRC" && echo OK; fi'
+    return await sh(cmd)==='OK'
+}
+async function clearCfgMount(){
+    await sh('if grep -q " '+CFG_PATH+' " /proc/mounts 2>/dev/null; then umount '+CFG_PATH+' 2>/dev/null; fi; echo DONE')
+}
 async function setStartup(dir,on,fps){
     const state=await startup(dir)
     if(!state||!LEVELS.includes(fps))return false
     const path=dir+'/boot.sh'
     if(!on){
+        await clearCfgMount()
         if(!state.active)return true
         return await sh('[ ! -L '+path+' ] && mv -f '+path+' '+path+'.disabled && echo OFF')==='OFF'
     }
     if(await sh('command -v flock >/dev/null && command -v setsid >/dev/null && echo TOOLS')!=='TOOLS')return false
     if(!await setLevel(fps)||!await save(dir,'target_fps',String(fps)))return false
+    if(renderRoute==='fpsctl' && !await syncCfgMount(dir,fps))return false
     if(!await installHold(dir,state.active))return false
     if(await startHold(dir,true))return true
+    await clearCfgMount()
     await sh('mv -f '+path+' '+path+'.disabled')
     return false
 }

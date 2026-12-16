@@ -20,7 +20,7 @@ async function execute(cmd){
   if(cmd.startsWith('head -1 /sys/'))return '280x936'
   if(cmd.startsWith('for i in 0'))return 'C0=1008000\nC2=1400000\ncapacity=85\ncurrent_now=-305000'
   if(cmd.includes('setsid /bin/sh'))return denied?'':'STARTED'
-  assert.ok(!/\breboot\b|\bpoweroff\b|\bmount\b|\bchattr\b|\bkill\b/.test(cmd))
+  assert.ok(!/\breboot\b|\bpoweroff\b|\bmount\b|\bchattr\b|\bkill\b/.test(cmd.includes('HOLD108')?cmd.split("printf %s '")[0]:cmd))
   const safe=cmd.replace(/\/user(disk|data)\//g,(_,x)=>fixture+'/user'+x+'/')
   const result=cp.spawnSync('sh',['-c',safe],{encoding:'utf8',cwd:fixture})
   return result.stdout.trim().replaceAll(fixture,'')

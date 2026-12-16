@@ -94,6 +94,7 @@
             if(info.engine){
                 info.engine.setrender_ok=probe.accepted10===undefined?null:probe.accepted10===true && probe.accepted60===true
                 info.engine.setrender_resp=probe.accepted10===undefined?'not tested':'10='+String(probe.accepted10)+',60='+String(probe.accepted60)
+                info.engine.render_route=renderRoute||'none'
             }
             if(this.session!==epoch){this.dismiss();return}
             this.suppText='';this.imeHint=''

@@ -40,11 +40,50 @@ async function save(dir, file, text) {
     return await sh('umask 077; (set -C; printf %s ' + quote(text) + ' > ' + tmp + ') && mv -f ' + tmp + ' ' + path + ' && echo SAVED') === 'SAVED'
 }
 async function load(dir, file) { return dir ? sh('cat ' + dir + '/' + file + ' 2>/dev/null') : '' }
+let _fpsctl = undefined
+let renderRoute = ''
+function fpsctl() {
+    if (_fpsctl !== undefined) return _fpsctl
+    try {
+        const m = require('fpsctl')
+        _fpsctl = m && typeof m.setFps === 'function' ? m : null
+    } catch (_) { _fpsctl = null }
+    return _fpsctl
+}
+function probeNativeFps() {
+    const m = fpsctl()
+    if (!m || typeof m.probe !== 'function') return null
+    try {
+        const r = JSON.parse(m.probe())
+        return r && r.ok ? r : null
+    } catch (_) { return null }
+}
+function setNativeFps(f) {
+    const m = fpsctl()
+    if (!m) return false
+    try {
+        const r = JSON.parse(m.setFps(f))
+        return !!(r && r.ok)
+    } catch (_) { return false }
+}
 async function setLevel(f) {
     if (!LEVELS.includes(f)) return false
-    const payload = JSON.stringify({key:'max_fps', value:String(f)})
-    const r = await sh('curl -s -m 3 --unix-socket ' + SOCKET + " -X POST -H 'Content-Type: application/json' -d " + quote(payload) + ' ' + TARGET)
-    try { return JSON.parse(r).ret === 0 } catch (_) { return false }
+    if (renderRoute !== 'fpsctl') {
+        const payload = JSON.stringify({key:'max_fps', value:String(f)})
+        const r = await sh('curl -s -m 3 --unix-socket ' + SOCKET + " -X POST -H 'Content-Type: application/json' -d " + quote(payload) + ' ' + TARGET)
+        try {
+            if (JSON.parse(r).ret === 0) {
+                renderRoute = 'dbg'
+                return true
+            }
+        } catch (_) {}
+        if (renderRoute === 'dbg') return false
+    }
+    if (setNativeFps(f)) {
+        renderRoute = 'fpsctl'
+        return true
+    }
+    return false
 }
 function readScreen(raw) {
     let s

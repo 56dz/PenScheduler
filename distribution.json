@@ -5,7 +5,7 @@
     "RK3566_Cherry_V0": "X3S (legacy alias)",
     "Almond_V0": "P5"
   },
-  "research_only": {
+  "supported_x6pro": {
     "RK3562_Melon_V0": "X6P"
   },
   "other": "preserve existing scope",
